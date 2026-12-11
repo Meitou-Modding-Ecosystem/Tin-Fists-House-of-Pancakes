@@ -1,0 +1,84 @@
+# Tin-Fist's House of Pancakes
+
+A restaurant: a steward seats guests, servers take orders at tables, cooks make the dishes on a 3x3 grid, a bartender mixes drinks, and guests
+pay the bill and a tip set by service quality.
+
+## Ingredients
+
+`IngredientCatalogue` reads the merged data once it loads. An ITEM goes into the grid when it is food, a narcotic or raw meat (`item function`
+3, 8 or 15), a `food crop`, Water, named an egg ("Egg" or "Eggs" as a word: Spider Eggs), or listed in the `ingredients` of a food or narcotic
+(Strawflour, Riceweed, Hemp). Mods' items count the same way, so UWE's foods join on their own.
+
+| Kind | Rule | Base game |
+| --- | --- | --- |
+| Liquid | Water, or alcohol: a narcotic with `inventory sound` 12 (the bottle sound) or a drink word in its name or description | Water, Cactus Rum, Bloodrum, Grog, Sake |
+| Starch | name holds bread, food cube, gohan, rice (not riceweed), flour, bun, loaf, dough, tortilla, cracker, biscuit, noodle, pancake, waffle or pastry | Bread, Foodcube, Gohan, Rice Bowl, Strawflour |
+| Filling | anything else | Greenfruit, Raw Meat, Dried Meat, Hashish |
+
+Worth is the game's trade value (`ItemValue`, quality 50); nutrition is a food's or raw meat's `charges` x `food quality mult`, else 0.
+The F10 row "House of Pancakes: list ingredients" lists them with their kind, worth and nutrition.
+
+## Recipes
+
+Any filled grid is a recipe. Its filled cells slide up and left (`RecipeGrid.Canonical`), so a shape smaller than the grid is one recipe
+wherever it sits; turned or mirrored it is another. With N ingredients there are (N+1)^9 grids, so they are never listed or named ahead of
+time.
+
+A grid is a drink when it holds a liquid and at least half its cells are liquid; Water alone is a drink.
+
+## Names
+
+`RecipeNamer` adapts the food cube rule to a square. Which edges of the filled cells' bounding box are starch in every cell decides the noun:
+
+| Starch edges | Dish |
+| --- | --- |
+| bottom | toast |
+| one other edge | leaning or upside down toast |
+| two at a corner | half taco |
+| top and bottom | sandwich |
+| left and right | sideways sandwich, wrap |
+| bottom and both sides (top open) | taco |
+| three, open elsewhere | sideways or upside down taco |
+| all four | calzone, pie, dumpling |
+| none, starch mixed in | bake, hash |
+
+No starch is a salad (a skewer in one line); some liquid a soup; a drink a cocktail; one ingredient in every cell a pile counted out, and a full
+grid of food cubes a 4D Foodcube. A full 3x3 dish is a mega one. The flavour is the most used filling (a drink's liquid). A 64-bit FNV-1a hash of
+the world's seed and the recipe's key picks the nouns and the nonsense around them (adjectives, a cook's name, an ending, a made up word), so a
+grid gets the same name every time in one save and a different one in another. The word lists are in `Recipes/Words.cs`; names have no dashes
+or semicolons. The F10 row "House of Pancakes: sample recipe names (count)" names random grids.
+
+## Recipe book
+
+The save keeps every recipe seen (cooked, ordered, listed or set on a menu): its name, made the first time and never made again, the player's
+own name, a favourite flag and the tick it was last ordered (`RecipeBook`, saved by `PancakesSystem`). New ingredients in a later load never
+rename a kept recipe.
+
+## Value
+
+| What | Rule |
+| --- | --- |
+| Worth | ingredients' worth x (1 + 2% x cooking hours + markup setting); cooking takes a flat 10 game minutes |
+| Nutrition | the ingredients' summed |
+| Service quality | +5% per cell used, +20% per different ingredient, +10% for alcohol in a dish that is not a drink |
+
+## Check Recipes
+
+The Welcome stand and the cocktail bar list the best X recipes (at most 5000) of the active ingredients (`RecipeSearch`). A cell marked X is
+never used; a cell holding an ingredient keeps it in every recipe. The search walks (cells used, different ingredients) from the highest
+service quality down and, within one, mixes the ingredients across all cells first; it stops once it has X that nothing left can beat. The
+same inputs always give the same list.
+
+## Design
+
+The owner's rules for the parts still to come:
+
+- Guests come in groups of 2 to 6 during the Welcome stand's open hours, sit at 2, 4 or 6 seat tables, and each orders 10 to 30 seconds after
+  sitting (after drinks, when the drinks menu is on), picking at random from the active menu of up to 6 dishes.
+- An order shows in a speech bubble, on the guest's and the table's panel, and as a gold line on screen (setting). Guests leave after 4 hours
+  unserved; then none come for 3 days.
+- A cook at the stove fetches the set recipe's ingredients one by one, cooks it in 10 minutes, and carries it to the serving table. A server
+  serves every table within 100 m of the table it was assigned at.
+- Bill = the food and drink's worth x (1 + service quality): over 2 hours -10%, over 3 hours -30%, no decoration -20%, seated after more than
+  1 hour at the stand -20%, the recipe's quality, made within 4 hours +20%, +2% per decoration within 100 m up to +10%. Bathhouse's decorations
+  count here and ours count there.

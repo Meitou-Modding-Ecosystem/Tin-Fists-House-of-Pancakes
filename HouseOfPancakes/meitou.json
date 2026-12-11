@@ -1,0 +1,10 @@
+{
+  "id": "house.of.pancakes",
+  "version": "0.1.0",
+  "apiVersion": 2,
+  "gameVersion": ">=0.27.1",
+  "assemblies": [
+    "HouseOfPancakes.dll"
+  ],
+  "entry": "HouseOfPancakes.HouseOfPancakesMod"
+}
