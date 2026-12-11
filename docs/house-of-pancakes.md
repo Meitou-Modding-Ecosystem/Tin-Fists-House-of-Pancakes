@@ -58,7 +58,7 @@ rename a kept recipe.
 
 | What | Rule |
 | --- | --- |
-| Worth | ingredients' worth x (1 + 2% x cooking hours + markup setting); cooking takes a flat 10 game minutes |
+| Worth | ingredients' worth x (1 + 2% x cooking hours); cooking takes a flat 10 game minutes. Guests pay the full worth, not a trader's sale price, and the tip is the only markup |
 | Nutrition | the ingredients' summed |
 | Service quality | +5% per cell used, +20% per different ingredient, +10% for alcohol in a dish that is not a drink |
 

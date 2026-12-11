@@ -4,18 +4,17 @@ using static HouseOfPancakes.Tests.Kitchen;
 namespace HouseOfPancakes.Tests;
 
 /// <summary>
-/// A dish is worth its ingredients plus its cooking time and the markup, feeds what they feed, and gives the owner's service quality.
+/// A dish is worth its ingredients plus its cooking time (the tip is the only markup), feeds what they feed, and gives the owner's service quality.
 /// </summary>
 public sealed class ValueTests
 {
     [Fact]
-    public void Worth_is_the_ingredients_plus_cooking_time_and_markup()
+    public void Worth_is_the_ingredients_plus_cooking_time()
     {
         var grid = Grid([Bread, Meat, null], Empty, Empty);
         float cooking = 1 + DishValue.WorthPerHour * DishValue.CookHours;
 
-        Assert.Equal((int)MathF.Round(360 * cooking), DishValue.Worth(grid, Catalogue, 0));
-        Assert.Equal((int)MathF.Round(360 * (cooking + 0.5f)), DishValue.Worth(grid, Catalogue, 50));
+        Assert.Equal((int)MathF.Round(360 * cooking), DishValue.Worth(grid, Catalogue));
     }
 
     [Fact]

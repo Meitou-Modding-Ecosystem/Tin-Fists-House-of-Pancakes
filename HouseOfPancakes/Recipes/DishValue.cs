@@ -31,12 +31,13 @@ public static class DishValue
     public const int QualityForAlcoholInFood = 10;
 
     /// <summary>
-    /// The dish's worth: its ingredients' worth plus 2% per hour of cooking, plus the flat markup (in percent, the setting).
+    /// The dish's worth: its ingredients' worth plus 2% per hour of cooking. There is no other markup: guests pay the full worth (not a trader's
+    /// sale price) and a tip.
     /// </summary>
-    public static int Worth(RecipeGrid grid, IngredientCatalogue catalogue, float markupPercent)
+    public static int Worth(RecipeGrid grid, IngredientCatalogue catalogue)
     {
         float ingredients = Cells(grid, catalogue).Sum(i => (float)i.Worth);
-        float factor = 1 + WorthPerHour * CookHours + markupPercent / 100f;
+        float factor = 1 + WorthPerHour * CookHours;
         return (int)MathF.Round(ingredients * factor);
     }
 
