@@ -1,0 +1,94 @@
+using HouseOfPancakes.Recipes;
+using Meitou.Modding;
+using Meitou.Simulation;
+
+namespace HouseOfPancakes;
+
+/// <summary>
+/// The mod's entry, named by "entry" in meitou.json (docs/house-of-pancakes.md): finds the ingredients of the loaded data, then registers the
+/// settings, the system that keeps the save's recipe book, and the debug rows.
+/// </summary>
+public sealed class HouseOfPancakesMod : IMod
+{
+    /// <summary>
+    /// The mod's manifest id.
+    /// </summary>
+    public const string Id = "house.of.pancakes";
+
+    /// <summary>
+    /// How many names the sample debug row lists when no count is typed.
+    /// </summary>
+    const int DefaultSamples = 10;
+
+    /// <summary>
+    /// The system of the latest world, for the debug rows.
+    /// </summary>
+    PancakesSystem? _latest;
+
+    /// <summary>
+    /// Registers everything the mod runs.
+    /// </summary>
+    public void Initialize(ModContext context)
+    {
+        context.AddSettings(PancakesSettings.Current);
+        var catalogue = IngredientCatalogue.From(context.Data);
+        context.Log($"{catalogue.All.Count} ingredients");
+
+        context.AddSystem("house-of-pancakes", _ => _latest = new PancakesSystem(catalogue), SystemAnchor.End);
+        context.AddDebugCommand("House of Pancakes: sample recipe names (count)", debug => Samples(debug, catalogue), hasField: true);
+        context.AddDebugCommand("House of Pancakes: list ingredients", _ => Told(context, Ingredients(catalogue)));
+    }
+
+    /// <summary>
+    /// Names a few random grids of the catalogue's ingredients, so the namer can be seen in game.
+    /// </summary>
+    string Samples(DebugCommandContext debug, IngredientCatalogue catalogue)
+    {
+        if (catalogue.All.Count == 0) return "No ingredients in the loaded data.";
+
+        int count = int.TryParse(debug.Field.Trim(), out int typed) ? Math.Clamp(typed, 1, 100) : DefaultSamples;
+        ulong seed = _latest?.Seed ?? 0;
+        var random = new Random(unchecked((int)(seed ^ (ulong)debug.Tick)));
+        var names = Enumerable.Range(0, count).Select(_ => Sample(random, catalogue, seed));
+        return string.Join("\n", names);
+    }
+
+    /// <summary>
+    /// One random grid and its name, for the debug row only (never saved).
+    /// </summary>
+    static string Sample(Random random, IngredientCatalogue catalogue, ulong seed)
+    {
+        var cells = new string?[RecipeGrid.Cells];
+        int filled = random.Next(1, RecipeGrid.Cells + 1);
+        foreach (int cell in Enumerable.Range(0, RecipeGrid.Cells).OrderBy(_ => random.Next()).Take(filled))
+            cells[cell] = catalogue.All[random.Next(catalogue.All.Count)].Id;
+
+        var grid = new RecipeGrid(cells);
+        return $"{RecipeNamer.Name(grid, catalogue, seed)}: {Describe(grid, catalogue)}";
+    }
+
+    /// <summary>
+    /// The grid's rows as text: names, "." for an empty cell.
+    /// </summary>
+    static string Describe(RecipeGrid grid, IngredientCatalogue catalogue)
+    {
+        var rows = Enumerable.Range(0, RecipeGrid.Size).Select(row => string.Join(", ",
+            Enumerable.Range(0, RecipeGrid.Size).Select(column => grid[row, column] is { Length: > 0 } id ? catalogue.Find(id)?.Name ?? id : ".")));
+        return string.Join(" / ", rows);
+    }
+
+    /// <summary>
+    /// Every ingredient with its kind, worth and nutrition.
+    /// </summary>
+    static string Ingredients(IngredientCatalogue catalogue) => string.Join("\n",
+        catalogue.All.Select(i => $"{i.Name} ({i.Kind}{(i.Alcohol ? ", alcohol" : "")}): worth {i.Worth}, nutrition {i.Nutrition:0}"));
+
+    /// <summary>
+    /// Logs a debug answer too (the status line shows only its start).
+    /// </summary>
+    static string Told(ModContext context, string answer)
+    {
+        context.Log(answer);
+        return answer;
+    }
+}
