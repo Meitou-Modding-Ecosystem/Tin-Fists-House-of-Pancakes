@@ -1,4 +1,6 @@
+using System.Collections.Immutable;
 using System.Numerics;
+using HouseOfPancakes.Recipes;
 using HouseOfPancakes.Records;
 using Meitou.Simulation;
 using Meitou.Simulation.Construction;
@@ -39,6 +41,25 @@ public static class Base
             if (world.Machines.Find(site.Id) is not { Data.IsStorage: true, Storage: { } store }) continue;
             if (Goods.Count(store, record) > 0) yield return (site, store);
         }
+    }
+
+    /// <summary>
+    /// How many of each catalogue ingredient the base's stores hold (stoves and serving tables included), leaving out ingredients it lacks.
+    /// </summary>
+    public static ImmutableDictionary<string, int> Holdings(World world, BuildSite piece, IngredientCatalogue catalogue)
+    {
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var site in PiecesOf(world, piece))
+        {
+            if (Goods.StoreOf(world, site) is not { } store) continue;
+
+            foreach (var item in store.Items)
+            {
+                if (catalogue.Find(item.Record) is not null) counts[item.Record] = counts.GetValueOrDefault(item.Record) + item.Quantity;
+            }
+        }
+
+        return counts.ToImmutableDictionary(StringComparer.Ordinal);
     }
 
     /// <summary>

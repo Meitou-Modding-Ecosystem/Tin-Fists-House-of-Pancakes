@@ -15,6 +15,11 @@ public sealed class GridEditor
     readonly string[] _cells = new string[RecipeGrid.Cells];
 
     /// <summary>
+    /// The cells marked X: kept empty by the recipe search (the Welcome stand's grid only).
+    /// </summary>
+    readonly bool[] _blank = new bool[RecipeGrid.Cells];
+
+    /// <summary>
     /// An empty grid with no cell selected.
     /// </summary>
     public GridEditor() => Array.Fill(_cells, "");
@@ -40,6 +45,17 @@ public sealed class GridEditor
     public string this[int cell] => _cells[cell];
 
     /// <summary>
+    /// Whether a cell is marked X.
+    /// </summary>
+    public bool IsBlank(int cell) => _blank[cell];
+
+    /// <summary>
+    /// The grid as the recipe search reads it: X cells blocked, filled cells fixed, the rest open.
+    /// </summary>
+    public IReadOnlyList<SearchCell> SearchCells =>
+        [.. Enumerable.Range(0, RecipeGrid.Cells).Select(c => _blank[c] ? SearchCell.Blank : _cells[c].Length > 0 ? SearchCell.Holding(_cells[c]) : SearchCell.Open)];
+
+    /// <summary>
     /// Selects a cell, or lets go of it when it was selected.
     /// </summary>
     public void Select(int cell) => Selected = Selected == cell ? -1 : cell;
@@ -53,13 +69,18 @@ public sealed class GridEditor
         if (Selected < 0) return;
 
         _cells[Selected] = ingredient;
+        _blank[Selected] = false;
         Selected = NextEmpty(Selected);
     }
 
     /// <summary>
     /// Puts an ingredient in a cell it was dropped on.
     /// </summary>
-    public void Drop(string ingredient, int cell) => _cells[cell] = ingredient;
+    public void Drop(string ingredient, int cell)
+    {
+        _cells[cell] = ingredient;
+        _blank[cell] = false;
+    }
 
     /// <summary>
     /// Empties a cell.
@@ -67,11 +88,21 @@ public sealed class GridEditor
     public void Clear(int cell) => _cells[cell] = "";
 
     /// <summary>
+    /// A right click with X marks allowed: empties a filled cell, else marks an empty cell X or takes its X away.
+    /// </summary>
+    public void ClearOrBlank(int cell)
+    {
+        if (_cells[cell].Length > 0) Clear(cell);
+        else _blank[cell] = !_blank[cell];
+    }
+
+    /// <summary>
     /// Empties every cell.
     /// </summary>
     public void ClearAll()
     {
         Array.Fill(_cells, "");
+        Array.Fill(_blank, false);
         Selected = -1;
         Pending = null;
     }
@@ -107,6 +138,7 @@ public sealed class GridEditor
         var grid = RecipeGrid.FromKey(key);
         for (int i = 0; i < RecipeGrid.Cells; i++) _cells[i] = grid[i];
 
+        Array.Fill(_blank, false);
         Selected = -1;
     }
 
@@ -118,7 +150,7 @@ public sealed class GridEditor
         for (int step = 1; step < RecipeGrid.Cells; step++)
         {
             int next = (cell + step) % RecipeGrid.Cells;
-            if (_cells[next].Length == 0) return next;
+            if (_cells[next].Length == 0 && !_blank[next]) return next;
         }
 
         return -1;

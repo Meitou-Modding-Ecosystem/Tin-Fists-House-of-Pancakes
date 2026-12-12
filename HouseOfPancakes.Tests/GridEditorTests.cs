@@ -111,4 +111,35 @@ public sealed class GridEditorTests
         Assert.Equal(Kitchen.Egg, editor[8]);
         Assert.Equal("", editor[0]);
     }
+
+    [Fact]
+    public void A_right_click_marks_an_empty_cell_x_and_the_search_keeps_it_blank()
+    {
+        var editor = new GridEditor();
+        editor.Drop(Kitchen.Bread, 0);
+
+        editor.ClearOrBlank(4);
+        editor.ClearOrBlank(0);
+
+        Assert.True(editor.IsBlank(4));
+        Assert.Equal("", editor[0]);
+        Assert.True(editor.SearchCells[4].Blocked);
+        Assert.False(editor.SearchCells[0].Blocked);
+
+        editor.ClearOrBlank(4);
+        Assert.False(editor.IsBlank(4));
+    }
+
+    [Fact]
+    public void Filling_skips_x_cells_and_fixes_filled_ones_for_the_search()
+    {
+        var editor = new GridEditor();
+        editor.ClearOrBlank(1);
+        editor.Select(0);
+
+        editor.Fill(Kitchen.Meat);
+
+        Assert.Equal(2, editor.Selected);
+        Assert.Equal(Kitchen.Meat, editor.SearchCells[0].Holds);
+    }
 }

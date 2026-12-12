@@ -27,6 +27,11 @@ public static class Ids
     public const string ServingTable = "11-" + FileName;
 
     /// <summary>
+    /// The Welcome stand that sets the Serving Menu and where the steward greets guests (<c>BUILDING</c>).
+    /// </summary>
+    public const string WelcomeStand = "12-" + FileName;
+
+    /// <summary>
     /// Research: Culinary Arts unlocks the stove and serving table; Mixology, after it, unlocks serving drinks (<c>RESEARCH</c>).
     /// </summary>
     public const string CulinaryResearch = "80-" + FileName, MixologyResearch = "81-" + FileName;

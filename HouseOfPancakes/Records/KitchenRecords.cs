@@ -29,6 +29,11 @@ static class KitchenRecords
     const string ResourceStorage = "1518-gamedata.base";
 
     /// <summary>
+    /// The game's Shop Counter, whose look the Welcome stand takes.
+    /// </summary>
+    const string ShopCounter = "3469-otto.mod";
+
+    /// <summary>
     /// <c>item function</c> of food: the dish is eaten as food.
     /// </summary>
     const int FoodFunction = 3;
@@ -51,7 +56,7 @@ static class KitchenRecords
     /// <summary>
     /// The dish, the stove and the serving table.
     /// </summary>
-    public static IEnumerable<FcsRecord> Build(GameDatabase game) => [Dish(game), Stove(game), ServingTable(game)];
+    public static IEnumerable<FcsRecord> Build(GameDatabase game) => [Dish(game), Stove(game), ServingTable(game), WelcomeStand(game)];
 
     /// <summary>
     /// The dish: the Foodcube's look and fields, food, made by no game recipe (only the stove makes it), one per stack since each carries its
@@ -92,6 +97,18 @@ static class KitchenRecords
         RecordKit.Links(record, "limit inventory", (Ids.Dish, 0, 100));
         SetGrid(record, TableWidth, TableHeight);
         Menu(record, "Cooks set finished dishes down here and servers carry them to the tables. Holds dishes only.");
+        return record;
+    }
+
+    /// <summary>
+    /// The Welcome stand: the Shop Counter's look with no storage; its window sets the Serving Menu.
+    /// </summary>
+    static FcsRecord WelcomeStand(GameDatabase game)
+    {
+        var model = RecordKit.Model(game, FcsRecordType.Building, ShopCounter, "Shop Counter");
+        var record = RecordKit.Copy(model, Ids.WelcomeStand, "Welcome Stand", "functionality", "upgrades to", "produces", "limit inventory");
+        record.Bools["has inventory"] = false;
+        Menu(record, "Guests wait here to be seated. Press Serving Menu to choose the ingredients, the dishes and the opening hours.");
         return record;
     }
 

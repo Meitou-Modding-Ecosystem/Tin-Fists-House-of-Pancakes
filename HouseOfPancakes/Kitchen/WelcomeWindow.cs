@@ -1,0 +1,374 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using HouseOfPancakes.Recipes;
+using HouseOfPancakes.Records;
+using Meitou.Game.Ui;
+using Meitou.Modding;
+using Meitou.Simulation;
+
+namespace HouseOfPancakes.Kitchen;
+
+/// <summary>
+/// The Welcome stand's Serving Menu window (docs/house-of-pancakes.md "Welcome stand"), opened by the Serving Menu button on an owned stand's
+/// panel: every ingredient on the left with its count in the base and an approve switch, the 3x3 grid in the middle (right click marks an empty
+/// cell X) with Check Recipes, the found recipes on the right with a menu switch, the menu's dishes along the bottom and the opening hours.
+/// </summary>
+public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimCommand> enqueue, Func<long> tick) : IUiExtension
+{
+    #region Layout
+
+    /// <summary>
+    /// The window's size and distance from the top of the screen.
+    /// </summary>
+    const float Width = 1200, Height = 680, Top = 20;
+
+    /// <summary>
+    /// The margin around the window's contents and the gap between rows.
+    /// </summary>
+    const float Margin = 14, Gap = 6;
+
+    /// <summary>
+    /// The side lists' width, a grid cell's side, the switches' width and the menu strip's height.
+    /// </summary>
+    const float ListWidth = 300, Cell = 80, Switch = 56, MenuHeight = 130;
+
+    /// <summary>
+    /// Where a list row's button starts, after its switch.
+    /// </summary>
+    const float AfterSwitch = Switch + Gap;
+
+    /// <summary>
+    /// How many recipes Check Recipes finds when no number is typed.
+    /// </summary>
+    const int DefaultCount = 50;
+
+    #endregion
+
+    #region State
+
+    /// <summary>
+    /// Makes the window's nodes.
+    /// </summary>
+    readonly UiParts _parts = new();
+
+    /// <summary>
+    /// The grid.
+    /// </summary>
+    GridDesigner _grid = null!;
+
+    /// <summary>
+    /// The open stand's site id; null while closed.
+    /// </summary>
+    string? _stand;
+
+    /// <summary>
+    /// Whether the left list shows only ingredients the base holds.
+    /// </summary>
+    bool _inBaseOnly;
+
+    /// <summary>
+    /// The number typed into Check Recipes.
+    /// </summary>
+    string _count = DefaultCount.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// The recipes the last Check Recipes found, and why there are none.
+    /// </summary>
+    IReadOnlyList<FoundRecipe> _found = [];
+
+    /// <summary>
+    /// What the results list says when it is empty.
+    /// </summary>
+    string _foundNote = "Approve ingredients, then press Check Recipes.";
+
+    /// <summary>
+    /// The registered actions.
+    /// </summary>
+    Keys _keys = null!;
+
+    /// <summary>
+    /// The registered action keys.
+    /// </summary>
+    sealed record Keys(string Close, string InBase, string Approve, string Count, string Check, string Offer, string Hours);
+
+    /// <inheritdoc />
+    public string Id => HouseOfPancakesMod.Id + ".welcome";
+
+    /// <summary>
+    /// The recipes the last Check Recipes found.
+    /// </summary>
+    public IReadOnlyList<FoundRecipe> Found => _found;
+
+    #endregion
+
+    #region Registration and actions
+
+    /// <inheritdoc />
+    public void Register(UiRegistration registration)
+    {
+        _parts.Styles = UiStyles.Register(registration);
+        _parts.Node = registration.Key("welcome");
+        _grid = new GridDesigner(_parts, system, Send, blanks: true, Cell);
+        _grid.Register(registration, "welcome");
+        _keys = new Keys(
+            registration.RegisterAction("welcome-close", _ => _stand = null),
+            registration.RegisterAction("welcome-in-base", _ => _inBaseOnly = !_inBaseOnly),
+            registration.RegisterAction("welcome-approve", Approve),
+            registration.RegisterAction("welcome-count", context => _count = context.Text),
+            registration.RegisterAction("welcome-check", _ => Check()),
+            registration.RegisterAction("welcome-offer", Offer),
+            registration.RegisterAction("welcome-hours", Hours));
+
+        registration.AddBuildingActions(Lines);
+        string control = registration.RegisterControl("welcome", _ => Window());
+        registration.Contribute(UiSlots.Overlay, frame => frame.CreateControl(control), order: 21);
+    }
+
+    /// <summary>
+    /// The stand's panel button that opens the window.
+    /// </summary>
+    IEnumerable<UiBuildingAction> Lines(UiBuildingContext context)
+    {
+        var building = context.Building;
+        if (!building.Owned || building.Record != Ids.WelcomeStand || building.SiteId is not { } site) return [];
+
+        return [new UiBuildingAction("Serving Menu", "Choose the ingredients, the dishes and the opening hours.", () => Open(site))];
+    }
+
+    /// <summary>
+    /// Opens the window for a stand.
+    /// </summary>
+    void Open(string site)
+    {
+        _stand = site;
+        _grid.Reset();
+    }
+
+    /// <summary>
+    /// An ingredient's approve switch (argument: the id).
+    /// </summary>
+    void Approve(UiActionContext context)
+    {
+        if (system() is not { } kitchen) return;
+
+        bool on = !kitchen.View.Menu.Approved.Contains(context.Argument);
+        Send(new ApproveIngredientCommand(context.Argument, on) { Tick = 0 });
+    }
+
+    /// <summary>
+    /// A recipe's menu switch (argument: the key).
+    /// </summary>
+    void Offer(UiActionContext context)
+    {
+        if (system() is not { } kitchen) return;
+
+        bool on = !kitchen.View.Menu.Dishes.Contains(context.Argument);
+        Send(new OfferDishCommand(context.Argument, on) { Tick = 0 });
+    }
+
+    /// <summary>
+    /// An hours button (argument: "open+1", "open-1", "close+1" or "close-1").
+    /// </summary>
+    void Hours(UiActionContext context)
+    {
+        if (system() is not { } kitchen) return;
+
+        var menu = kitchen.View.Menu;
+        int step = context.Argument.EndsWith("+1", StringComparison.Ordinal) ? 1 : -1;
+        int opens = menu.OpensAt, closes = menu.ClosesAt;
+        if (context.Argument.StartsWith("open", StringComparison.Ordinal)) opens = Wrap(opens + step, 0);
+        else closes = Wrap(closes + step, 1);
+
+        Send(new OpeningHoursCommand(opens, closes) { Tick = 0 });
+    }
+
+    /// <summary>
+    /// Runs Check Recipes over the approved ingredients and the grid's cells.
+    /// </summary>
+    public void Check()
+    {
+        if (system() is not { } kitchen) return;
+
+        var approved = kitchen.View.Menu.Approved;
+        int count = int.TryParse(_count, CultureInfo.InvariantCulture, out int typed) ? typed : DefaultCount;
+        _found = approved.Count == 0
+            ? []
+            : RecipeSearch.Find(_grid.Editor.SearchCells, [.. approved], kitchen.Catalogue, drinks: false, count);
+        _foundNote = approved.Count == 0 ? "Approve some ingredients first." : "No recipe fits this grid.";
+    }
+
+    /// <summary>
+    /// Queues a command for the next tick.
+    /// </summary>
+    void Send(SimCommand command) => enqueue(command with { Tick = tick() });
+
+    /// <summary>
+    /// An hour kept within the day, from <paramref name="first"/> to 23 + <paramref name="first"/>.
+    /// </summary>
+    static int Wrap(int hour, int first) => (hour - first + ServingMenu.DayHours) % ServingMenu.DayHours + first;
+
+    #endregion
+
+    #region Window
+
+    /// <summary>
+    /// The window's node this frame: hidden while closed or before the first world.
+    /// </summary>
+    UiNode Window()
+    {
+        _parts.Begin();
+        if (_stand is null || system() is not { } kitchen) return new UiNode(_parts.Node) { Visible = false };
+
+        var placement = new UiPlacement(Width, Height, Left: new UiLength(-Width / 2, 0.5f), Top: Top);
+        var window = new UiNode(_parts.Node) { Placement = placement, Style = _parts.Styles.Window };
+        window.Children.Add(_parts.Text("Serving Menu", _parts.Styles.Title, Margin, Margin, 300));
+        window.Children.Add(_parts.Press("Close", _keys.Close, "", Width - Margin - 80, Margin, 80));
+        HoursRow(window, kitchen.View.Menu);
+
+        float listHeight = Height - 2 * Margin - 2 * (UiParts.Line + Gap) - MenuHeight - Gap;
+        Ingredients(window, kitchen, listHeight);
+        Centre(window, kitchen);
+        Results(window, kitchen, listHeight);
+        MenuStrip(window, kitchen);
+        if (_grid.Question(kitchen, Width, Height) is { } question) window.Children.Add(question);
+        return window;
+    }
+
+    /// <summary>
+    /// The opening hours with their buttons, beside the title.
+    /// </summary>
+    void HoursRow(UiNode window, MenuView menu)
+    {
+        float left = 330;
+        bool allDay = menu.OpensAt == menu.ClosesAt % ServingMenu.DayHours;
+        string text = allDay ? "Open all day" : $"Open from {menu.OpensAt}:00 to {menu.ClosesAt}:00";
+        window.Children.Add(_parts.Text(text, _parts.Styles.Text, left, Margin, 220));
+        left += 220;
+        foreach (var (caption, argument) in new[] { ("Opens -", "open-1"), ("Opens +", "open+1"), ("Closes -", "close-1"), ("Closes +", "close+1") })
+        {
+            window.Children.Add(_parts.Press(caption, _keys.Hours, argument, left, Margin, 90));
+            left += 90 + Gap;
+        }
+    }
+
+    /// <summary>
+    /// Every ingredient (or those in the base), with its count in the base and its approve switch; the name drags onto the grid.
+    /// </summary>
+    void Ingredients(UiNode window, PancakesSystem kitchen, float height)
+    {
+        float top = Margin + UiParts.Line + Gap;
+        var stock = _stand is { } stand ? kitchen.View.Stock.GetValueOrDefault(stand) : null;
+        window.Children.Add(_parts.Press(_inBaseOnly ? "Showing: in the base" : "Showing: every ingredient", _keys.InBase, "", Margin, top,
+            ListWidth, style: _inBaseOnly ? _parts.Styles.Chosen : null));
+        var list = _parts.Scroll("ingredients", Margin, top + UiParts.Line + Gap, ListWidth, height);
+        var approved = kitchen.View.Menu.Approved;
+        foreach (var ingredient in kitchen.Catalogue.All)
+        {
+            int count = stock?.GetValueOrDefault(ingredient.Id) ?? 0;
+            if (_inBaseOnly && count == 0) continue;
+
+            list.Children.Add(Row(Toggle(approved.Contains(ingredient.Id), "On", "Off", _keys.Approve, ingredient.Id),
+                _grid.IngredientButton(ingredient.Id, $"{ingredient.Name} ({count})", ListWidth - 20 - AfterSwitch, AfterSwitch)));
+        }
+
+        window.Children.Add(list);
+    }
+
+    /// <summary>
+    /// The grid and Check Recipes.
+    /// </summary>
+    void Centre(UiNode window, PancakesSystem kitchen)
+    {
+        float left = Margin + ListWidth + 2 * Margin;
+        float width = Width - 2 * ListWidth - 6 * Margin;
+        float top = Margin + UiParts.Line + Gap;
+        float gridLeft = left + (width - _grid.Width) / 2;
+        top += _grid.Build(window, kitchen, gridLeft, top) + Gap;
+
+        window.Children.Add(_parts.Text("How many:", _parts.Styles.Text, left, top, 90));
+        window.Children.Add(_parts.TextBox(_count, _keys.Count, left + 90, top, 70, 4, "How many recipes Check Recipes lists (at most 5000)."));
+        window.Children.Add(_parts.Press($"Check Recipes: {_count}", _keys.Check, "", left + 166, top, width - 166));
+    }
+
+    /// <summary>
+    /// The found recipes: each loads into the grid, and its switch puts it on the menu.
+    /// </summary>
+    void Results(UiNode window, PancakesSystem kitchen, float height)
+    {
+        float left = Width - Margin - ListWidth;
+        float top = Margin + UiParts.Line + Gap;
+        window.Children.Add(_parts.Text($"Recipes found: {_found.Count}", _parts.Styles.Text, left, top, ListWidth));
+        var list = _parts.Scroll("found", left, top + UiParts.Line + Gap, ListWidth, height);
+        var menu = kitchen.View.Menu.Dishes;
+        foreach (var found in _found)
+        {
+            string key = found.Grid.Key;
+            string caption = $"{GridDesigner.ShownName(kitchen, found.Grid)} (+{found.Quality}%)";
+            list.Children.Add(Row(Toggle(menu.Contains(key), "Menu", "Add", _keys.Offer, key),
+                _parts.Press(caption, _grid.LoadAction, key, AfterSwitch, 0, ListWidth - 20 - AfterSwitch, UiParts.Line - 4)));
+        }
+
+        if (_found.Count == 0) list.Children.Add(_parts.Text(_foundNote, _parts.Styles.Hint, 0, 0, ListWidth - 20));
+        window.Children.Add(list);
+    }
+
+    /// <summary>
+    /// The menu's dishes along the bottom: name, ingredients in three rows and a button to take it off.
+    /// </summary>
+    void MenuStrip(UiNode window, PancakesSystem kitchen)
+    {
+        float top = Height - Margin - MenuHeight;
+        float width = (Width - 2 * Margin - (ServingMenu.MaxDishes - 1) * Gap) / ServingMenu.MaxDishes;
+        var dishes = kitchen.View.Menu.Dishes;
+        for (int k = 0; k < ServingMenu.MaxDishes; k++)
+        {
+            float left = Margin + k * (width + Gap);
+            var box = _parts.Panel("dish", _parts.Styles.Box, left, top, width, MenuHeight);
+            if (k < dishes.Length) FillDish(box, kitchen, dishes[k], width);
+            else box.Children.Add(_parts.Text("Empty", _parts.Styles.Hint, Gap, Gap, width - 2 * Gap));
+            window.Children.Add(box);
+        }
+    }
+
+    /// <summary>
+    /// One menu dish's box.
+    /// </summary>
+    void FillDish(UiNode box, PancakesSystem kitchen, string key, float width)
+    {
+        var grid = RecipeGrid.FromKey(key);
+        float inner = width - 2 * Gap;
+        box.Children.Add(_parts.Press(UiParts.Cut(GridDesigner.ShownName(kitchen, grid), 26), _grid.LoadAction, key, Gap, Gap, inner));
+        for (int row = 0; row < RecipeGrid.Size; row++)
+        {
+            var names = Enumerable.Range(0, RecipeGrid.Size).Select(column => Short(kitchen, grid[row, column]));
+            box.Children.Add(_parts.Text(string.Join(" ", names), _parts.Styles.Hint, Gap, Gap + (row + 1) * 22, inner));
+        }
+
+        box.Children.Add(_parts.Press("Take off", _keys.Offer, key, Gap, MenuHeight - Gap - 24, inner, 24));
+    }
+
+    /// <summary>
+    /// A cell's ingredient in a few letters, "." for an empty cell.
+    /// </summary>
+    static string Short(PancakesSystem kitchen, string? id) =>
+        id is { Length: > 0 } ? UiParts.Cut(kitchen.Catalogue.Find(id)?.Name ?? id, 9) : ".";
+
+    /// <summary>
+    /// A list row: a switch, then a button placed after it (<see cref="AfterSwitch"/>).
+    /// </summary>
+    UiNode Row(UiNode toggle, UiNode button)
+    {
+        var row = _parts.Panel("row", "", 0, 0, ListWidth - 20, UiParts.Line - 4);
+        row.Children.Add(toggle);
+        row.Children.Add(button);
+        return row;
+    }
+
+    /// <summary>
+    /// A switch button showing its state.
+    /// </summary>
+    UiNode Toggle(bool on, string onCaption, string offCaption, string action, string argument) =>
+        _parts.Press(on ? onCaption : offCaption, action, argument, 0, 0, Switch, UiParts.Line - 4, on ? _parts.Styles.Chosen : null);
+
+    #endregion
+}
