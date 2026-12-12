@@ -101,7 +101,12 @@ public static class Base
     /// <summary>
     /// The point <paramref name="front"/> in front of a piece's centre (local +Z).
     /// </summary>
-    public static Vector3 FrontOf(BuildSite site, float front) => site.Position + Vector3.Transform(new Vector3(0, 0, front), site.Rotation);
+    public static Vector3 FrontOf(BuildSite site, float front) => At(site, new Vector3(0, 0, front));
+
+    /// <summary>
+    /// A point in a piece's own frame (+Z its front) in the world.
+    /// </summary>
+    public static Vector3 At(BuildSite site, Vector3 local) => site.Position + Vector3.Transform(local, site.Rotation);
 
     /// <summary>
     /// The distance between two points on the ground.

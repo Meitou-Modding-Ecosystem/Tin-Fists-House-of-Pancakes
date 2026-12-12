@@ -1,6 +1,7 @@
 using HouseOfPancakes.Records;
 using Meitou.Content;
 using Meitou.Data;
+using Meitou.Data.World;
 using Meitou.Data.Fcs;
 
 namespace HouseOfPancakes.Tests;
@@ -182,6 +183,18 @@ public sealed class RecordTests
         var node = game.Find(RecordKit.UseNode)!;
         Assert.True(node.GetBool("is node"));
         Assert.Equal(4, node.GetInt("node type"));
+    }
+
+    [Fact]
+    public void The_welcome_stand_on_its_own_model_has_one_use_node_beside_its_front_facing_out()
+    {
+        Assert.SkipWhen(GameInstall.Locate() is null, "No game install (KENSHI_PATH).");
+        var game = GameDatabase.Load(LoadOrder.BaseGame(GameInstall.Locate()!), WithLooks);
+
+        var node = Assert.Single(game.Find(Ids.WelcomeStand)!.Instances.Values, i => i.Target == RecordKit.UseNode);
+
+        Assert.Equal(KitchenRecords.StandSpot, node.Position);
+        Assert.Equal(0, TownBuildings.YawOf(node.Rotation) - MathF.PI / 2, 3);
     }
 
     [Fact]

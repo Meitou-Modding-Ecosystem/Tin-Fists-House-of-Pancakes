@@ -65,16 +65,23 @@ static class RecordKit
     public const string UseNode = "1183-gamedata.base";
 
     /// <summary>
-    /// Gives a building use nodes in a row <paramref name="front"/> in front of its centre (local +Z) at each local X of <paramref name="across"/>,
-    /// facing it. With two or more the engine walks its operators, haulers and users to the one nearest them instead of the nearest side of its
-    /// footprint (engine docs/game/buildings-production.md "Work distance").
+    /// The way a use node's worker faces, in the building's frame: towards the building (from in front of it) or the way the building faces.
     /// </summary>
-    public static void UseNodes(FcsRecord record, float front, params float[] across)
+    public const float FacingIn = MathF.PI, FacingOut = 0;
+
+    /// <summary>
+    /// Gives a building use nodes in a row <paramref name="front"/> in front of its centre (local +Z) at each local X of <paramref name="across"/>,
+    /// their workers facing <paramref name="yaw"/> (<see cref="FacingIn"/>, <see cref="FacingOut"/>). With two or more the engine walks its
+    /// operators, haulers and users to the one nearest them instead of the nearest side of its footprint (engine docs/game/buildings-production.md
+    /// "Work distance"); one is where the game's town workers stand.
+    /// </summary>
+    public static void UseNodes(FcsRecord record, float front, float yaw, params float[] across)
     {
-        var facing = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -MathF.PI / 2);
+        // The engine reads a node's facing as its instance's yaw less a quarter turn (FixtureRegistry.UnscaledUseNodes).
+        var rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw + MathF.PI / 2);
         for (int k = 0; k < across.Length; k++)
         {
-            var node = new FcsInstance { Id = $"use-{k}", Target = UseNode, Position = new Vector3(across[k], 0, front), Rotation = facing };
+            var node = new FcsInstance { Id = $"use-{k}", Target = UseNode, Position = new Vector3(across[k], 0, front), Rotation = rotation };
             record.Instances.Add(node);
         }
     }

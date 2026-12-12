@@ -1,3 +1,4 @@
+using System.Numerics;
 using Meitou.Data;
 using Meitou.Data.Fcs;
 
@@ -60,6 +61,12 @@ static class KitchenRecords
     static readonly float[] StoveSpots = [-6, 0, 6];
 
     /// <summary>
+    /// Where the Welcome stand's own model is worked from, in world units: beside its painted front, to the right as guests see it (local -X is
+    /// their left), a little forward, facing the way the sign does, so its steward stands next to it and not in front of it.
+    /// </summary>
+    public static readonly Vector3 StandSpot = new(9, 0, 2);
+
+    /// <summary>
     /// The serving table's grid, in inventory cells.
     /// </summary>
     const int TableWidth = 8, TableHeight = 8;
@@ -92,7 +99,7 @@ static class KitchenRecords
     {
         var standIn = RecordKit.Model(game, FcsRecordType.Building, CookingStove, "Cooking Stove");
         var record = RecordKit.OnOwnLook(game, Ids.StoveLook, standIn, Ids.Stove, "Restaurant Stove", "functionality", "upgrades to", "produces");
-        if (game.Find(Ids.StoveLook) is { Type: FcsRecordType.Building }) RecordKit.UseNodes(record, StoveFront, StoveSpots);
+        if (game.Find(Ids.StoveLook) is { Type: FcsRecordType.Building }) RecordKit.UseNodes(record, StoveFront, RecordKit.FacingIn, StoveSpots);
         SetNoHauling(record, StoveWidth, StoveHeight);
         RecordKit.Listed(record,
             "A stove for cooking to order. Press Cooking grid to set the dish its cook makes, and give someone the Cook job here.");
@@ -124,6 +131,8 @@ static class KitchenRecords
         var record = RecordKit.OnOwnLook(game, Ids.WelcomeStandLook, standIn, Ids.WelcomeStand, "Welcome Stand",
             "functionality", "upgrades to", "produces", "limit inventory");
         record.Bools["has inventory"] = false;
+        if (game.Find(Ids.WelcomeStandLook) is { Type: FcsRecordType.Building })
+            RecordKit.UseNodes(record, StandSpot.Z, RecordKit.FacingOut, StandSpot.X);
         RecordKit.Listed(record, "Guests wait here to be seated. Press Serving Menu to choose the ingredients, the dishes and the opening hours.");
         return record;
     }

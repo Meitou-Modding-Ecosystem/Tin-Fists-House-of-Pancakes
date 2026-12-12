@@ -76,6 +76,8 @@ Own models (`Structures/`, docs/structures.md): `welcome-stand.glb` (block 0, bu
 `construction` and `build materials`; where the data has no model (tests, tools reading the game alone) it copies the stand-in's look.
 The stove on its own model has three of the game's use nodes (`1183-gamedata.base`) 0.8 m in front of its centre, at its left, middle and
 right, so anyone using it (its store, a Use order) walks to the nearest one at the front; its cook stands at the middle one.
+The Welcome Stand on its own model has one, 0.9 m to the right of its painted front as guests face it and 0.2 m forward, facing out: its
+steward's post, where it stands beside the sign looking the way the sign does.
 
 ## Research
 
@@ -166,8 +168,8 @@ player. Until the reputation milestone every kind may come.
 
 ## Steward
 
-The Welcome Stand offers "Work as: Seat Guests" (task type 5302, `Guests/Stewards.cs`), a permanent job. The steward stands at its post 1.5 m in
-front of the stand. When a group waits and a table fits it, a steward standing at its post seats it: the steward walks to the table and back,
+The Welcome Stand offers "Work as: Seat Guests" (task type 5302, `Guests/Stewards.cs`), a permanent job. The steward stands at its post beside
+the stand's painted front, facing out (above). When a group waits and a table fits it, a steward standing at its post seats it: the steward walks to the table and back,
 and the guests walk to their seats. Without a steward on duty a group waits until it leaves.
 
 ## Server

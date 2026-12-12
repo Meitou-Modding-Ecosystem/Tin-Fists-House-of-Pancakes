@@ -130,6 +130,21 @@ public sealed class GuestTests
     }
 
     [Fact]
+    public void The_steward_keeps_its_post_beside_the_signs_painted_front_facing_out()
+    {
+        var rig = new DiningRig();
+        int steward = rig.Steward();
+        rig.World.Characters.Next[steward].Task = (byte)CharacterTask.Rest;
+        rig.World.Characters.Next[steward].Yaw = 2;
+
+        rig.Stewards.Step(rig.World);
+
+        Assert.Equal(rig.Stand.Position + KitchenRecords.StandSpot, Stewards.Post(rig.Stand));
+        Assert.Equal((byte)CharacterTask.Idle, rig.World.Characters.Next[steward].Task);
+        Assert.Equal(0, rig.World.Characters.Next[steward].Yaw, 3);
+    }
+
+    [Fact]
     public void A_group_seated_after_more_than_an_hour_waited_long()
     {
         var rig = new DiningRig();
