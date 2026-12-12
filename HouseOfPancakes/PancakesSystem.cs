@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using HouseOfPancakes.Recipes;
 using Meitou.Modding;
 using Meitou.Simulation;
@@ -5,11 +6,21 @@ using Meitou.Simulation;
 namespace HouseOfPancakes;
 
 /// <summary>
-/// The mod's world state (docs/house-of-pancakes.md): the save's recipe book. Changes come in as commands from the windows, so every one lands
-/// between ticks and is saved with the world.
+/// The mod's world state (docs/house-of-pancakes.md): the save's recipe book and the recipe each stove is set to. Changes come in as commands
+/// from the windows, so every one lands between ticks and is saved with the world; the windows read the <see cref="View"/> published after each.
 /// </summary>
 public sealed class PancakesSystem(IngredientCatalogue catalogue) : ITickSystem, IModSaveData, IStateHashed
 {
+    /// <summary>
+    /// The save format's version: 1 the recipe book and the stoves.
+    /// </summary>
+    const byte Version = 1;
+
+    /// <summary>
+    /// The recipe key each stove (by site id) is set to.
+    /// </summary>
+    readonly Dictionary<string, string> _stoves = new(StringComparer.Ordinal);
+
     /// <summary>
     /// The ingredients of the loaded data.
     /// </summary>
@@ -25,52 +36,145 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue) : ITickSystem,
     /// </summary>
     public ulong Seed { get; private set; }
 
+    /// <summary>
+    /// What the windows read on the host's thread: published after each change, never changed in place.
+    /// </summary>
+    public KitchenView View { get; private set; } = KitchenView.Empty;
+
+    /// <summary>
+    /// The recipe key a stove is set to, or null.
+    /// </summary>
+    public string? StoveRecipe(string site) => _stoves.GetValueOrDefault(site);
+
     /// <inheritdoc />
     public void Inputs(World world, IReadOnlyList<SimCommand> commands)
     {
+        bool fresh = Seed != world.Seed;
         Seed = world.Seed;
-        foreach (var command in commands)
+        bool changed = false;
+        foreach (var command in commands) changed |= Apply(command);
+
+        if (changed || fresh) Publish();
+    }
+
+    /// <summary>
+    /// Applies one of the mod's commands; false for any other command.
+    /// </summary>
+    bool Apply(SimCommand command)
+    {
+        switch (command)
         {
-            switch (command)
-            {
-                case SeeRecipeCommand see:
-                    Book.See(RecipeGrid.FromKey(see.Key), Catalogue, Seed);
-                    break;
-                case RenameRecipeCommand rename:
-                    Book.See(RecipeGrid.FromKey(rename.Key), Catalogue, Seed).CustomName = rename.Name.Trim();
-                    break;
-                case FavouriteRecipeCommand favourite:
-                    Book.See(RecipeGrid.FromKey(favourite.Key), Catalogue, Seed).Favourite = favourite.On;
-                    break;
-            }
+            case SeeRecipeCommand see:
+                See(see.Key);
+                return true;
+            case RenameRecipeCommand rename:
+                if (See(rename.Key) is { } named) named.CustomName = rename.Name.Trim();
+                return true;
+            case FavouriteRecipeCommand favourite:
+                if (See(favourite.Key) is { } starred) starred.Favourite = favourite.On;
+                return true;
+            case SetStoveRecipeCommand stove:
+                SetStove(stove.Site, stove.Key);
+                return true;
+            default:
+                return false;
         }
     }
+
+    /// <summary>
+    /// The book's entry of a recipe key, naming it now if it was never seen; null for an empty grid.
+    /// </summary>
+    RecipeEntry? See(string key)
+    {
+        var grid = RecipeGrid.FromKey(key);
+        return grid.IsEmpty ? null : Book.See(grid, Catalogue, Seed);
+    }
+
+    /// <summary>
+    /// Sets a stove's recipe, keeping it in the book; an empty grid clears it.
+    /// </summary>
+    void SetStove(string site, string key)
+    {
+        if (See(key) is null)
+        {
+            _stoves.Remove(site);
+            return;
+        }
+
+        _stoves[site] = RecipeGrid.FromKey(key).Key;
+    }
+
+    /// <summary>
+    /// Publishes the view the windows read.
+    /// </summary>
+    void Publish() => View = new KitchenView(
+        Seed,
+        [.. Book.Entries.Select(e => new RecipeView(e.Key, e.Shown, e.Favourite, e.LastOrdered))],
+        _stoves.ToImmutableDictionary(StringComparer.Ordinal));
+
+    #region Save
 
     /// <inheritdoc />
     public void Write(Stream stream)
     {
         using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true);
+        writer.Write(Version);
         Book.Write(writer);
+        writer.Write(_stoves.Count);
+        foreach (var (site, key) in _stoves.OrderBy(s => s.Key, StringComparer.Ordinal))
+        {
+            writer.Write(site);
+            writer.Write(key);
+        }
     }
 
     /// <inheritdoc />
     public void Read(Stream stream)
     {
         using var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true);
+        byte version = reader.ReadByte();
+        if (version > Version) throw new InvalidDataException($"Save version {version} is newer than this mod ({Version}).");
+
         Book.Read(reader);
+        _stoves.Clear();
+        int stoves = reader.ReadInt32();
+        for (int i = 0; i < stoves; i++) _stoves[reader.ReadString()] = reader.ReadString();
+
+        Publish();
     }
 
     /// <inheritdoc />
     public void Hash(ref StateHasher hasher)
     {
         hasher.Add(Book.Count);
-        foreach (var entry in Book.Entries)
-        {
-            hasher.Add(entry.Key.Length);
-            hasher.Add(entry.Favourite ? 1 : 0);
-        }
+        foreach (var entry in Book.Entries) hasher.Add(entry.Favourite);
+
+        hasher.Add(_stoves.Count);
     }
+
+    #endregion
 }
+
+/// <summary>
+/// What the windows read of the kitchen: the seed that names recipes, the recipe book and the stoves' recipes.
+/// </summary>
+public sealed record KitchenView(ulong Seed, ImmutableArray<RecipeView> Recipes, ImmutableDictionary<string, string> Stoves)
+{
+    /// <summary>
+    /// The view before the first tick.
+    /// </summary>
+    public static KitchenView Empty { get; } = new(0, [], ImmutableDictionary<string, string>.Empty);
+
+    /// <summary>
+    /// The book's view of a recipe key, or null when it was never seen.
+    /// </summary>
+    public RecipeView? Find(string key) => Recipes.FirstOrDefault(r => r.Key == key);
+}
+
+/// <summary>
+/// A recipe of the book as the windows show it.
+/// </summary>
+public sealed record RecipeView(string Key, string Name, bool Favourite, long LastOrdered);
 
 /// <summary>
 /// Keeps the recipe of this key in the book, naming it now if it was never seen.
@@ -86,3 +190,8 @@ public sealed record RenameRecipeCommand(string Key, string Name) : SimCommand;
 /// Marks a recipe a favourite or not.
 /// </summary>
 public sealed record FavouriteRecipeCommand(string Key, bool On) : SimCommand;
+
+/// <summary>
+/// Sets the recipe a stove (by site id) cooks; an empty grid's key clears it.
+/// </summary>
+public sealed record SetStoveRecipeCommand(string Site, string Key) : SimCommand;
