@@ -28,8 +28,8 @@ static class ResearchRecords
     /// </summary>
     static readonly Spec[] Specs =
     [
-        new(Ids.CulinaryResearch, "Culinary Arts", 1, 5, 3, [], [Ids.Stove, Ids.ServingTable, Ids.WelcomeStand],
-            "Cooking for paying guests. Unlocks the restaurant stove, the serving table and the welcome stand."),
+        new(Ids.CulinaryResearch, "Culinary Arts", 1, 5, 3, [], [Ids.Stove, Ids.ServingTable, Ids.WelcomeStand, Ids.Table2, Ids.Table4, Ids.Table6],
+            "Cooking for paying guests. Unlocks the restaurant stove, the serving table, the welcome stand and the dining tables."),
         new(Ids.MixologyResearch, "Mixology", 1, 4, 3, [Ids.CulinaryResearch], [],
             "Mixing drinks worth paying for. Unlocks serving drinks."),
     ];

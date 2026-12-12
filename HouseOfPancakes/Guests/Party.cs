@@ -1,0 +1,107 @@
+using Meitou.Simulation;
+
+namespace HouseOfPancakes.Guests;
+
+/// <summary>
+/// Where a guest's visit stands.
+/// </summary>
+public enum GuestPhase : byte
+{
+    /// <summary>
+    /// Walking to the Welcome stand, or waiting there to be seated.
+    /// </summary>
+    Arriving,
+
+    /// <summary>
+    /// Seated: walking to its seat, or sitting at the table.
+    /// </summary>
+    Seated,
+
+    /// <summary>
+    /// Leaving with its group.
+    /// </summary>
+    Done,
+}
+
+/// <summary>
+/// A group of guests the restaurant sent for: its platoon's tag (<c>Platoon.ModTag</c>, saved by the game, how the group finds its platoon after a
+/// load), its kind, the Welcome stand it comes to, the table it was seated at and when things happened to it.
+/// </summary>
+public sealed class Party
+{
+    /// <summary>
+    /// The platoon's tag.
+    /// </summary>
+    public required string Tag { get; init; }
+
+    /// <summary>
+    /// Its kind's key (<see cref="GuestKinds"/>).
+    /// </summary>
+    public required string Kind { get; init; }
+
+    /// <summary>
+    /// The Welcome stand's site id.
+    /// </summary>
+    public required string Stand { get; init; }
+
+    /// <summary>
+    /// The game hour it was sent.
+    /// </summary>
+    public required double SentAt { get; init; }
+
+    /// <summary>
+    /// Whether its members are guests yet (they are once its platoon loads).
+    /// </summary>
+    public bool Enlisted { get; set; }
+
+    /// <summary>
+    /// The game hour its first member reached the Welcome stand; NaN before.
+    /// </summary>
+    public double ArrivedAt { get; set; } = double.NaN;
+
+    /// <summary>
+    /// The dining table's site id once seated; null before.
+    /// </summary>
+    public string? Table { get; set; }
+
+    /// <summary>
+    /// The game hour it was seated; NaN before.
+    /// </summary>
+    public double SeatedAt { get; set; } = double.NaN;
+
+    /// <summary>
+    /// Whether it waited longer than <see cref="Dining.SeatWait"/> at the stand before it was seated (lowers its tip).
+    /// </summary>
+    public bool WaitedLong => !double.IsNaN(SeatedAt) && SeatedAt - ArrivedAt > Dining.SeatWait;
+}
+
+/// <summary>
+/// One guest: who, its group, its place in the group (where it waits at the stand and which seat it takes) and where its visit stands.
+/// </summary>
+public sealed class Guest
+{
+    /// <summary>
+    /// The guest's lasting id.
+    /// </summary>
+    public required LastingId Who { get; init; }
+
+    /// <summary>
+    /// Its group's tag.
+    /// </summary>
+    public required string Party { get; init; }
+
+    /// <summary>
+    /// Its place in the group, from 0: its spot in the queue at the stand and its seat at the table.
+    /// </summary>
+    public required int Place { get; init; }
+
+    /// <summary>
+    /// Where its visit stands.
+    /// </summary>
+    public GuestPhase Phase { get; set; }
+
+    /// <summary>
+    /// Whether it sits at its table (not saved: a loaded guest sits down again).
+    /// </summary>
+    public bool Sitting { get; set; }
+}

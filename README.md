@@ -24,6 +24,8 @@ Block 5300-5399
 | Number | Pool | Use |
 | --- | --- | --- |
 | 5301 | Task type | Job: Cook (offered on the Restaurant Stove) |
+| 5302 | Task type | Job: Seat Guests (offered on the Welcome Stand) |
+| 5303 | Task type | Goal: dining at the restaurant (guests) |
 
 ## Layout
 

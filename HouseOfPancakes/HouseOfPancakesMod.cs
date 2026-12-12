@@ -1,4 +1,5 @@
 using HouseOfPancakes.Cooking;
+using HouseOfPancakes.Guests;
 using HouseOfPancakes.Kitchen;
 using HouseOfPancakes.Recipes;
 using HouseOfPancakes.Records;
@@ -11,8 +12,8 @@ namespace HouseOfPancakes;
 
 /// <summary>
 /// The mod's entry, named by "entry" in meitou.json (docs/house-of-pancakes.md): finds the ingredients of the loaded data, then registers the
-/// settings, the system that keeps the save's recipe book, the stove's cooking grid window and the debug rows. Its records (dish, stove,
-/// serving table) are added in the data phase.
+/// settings, the system that keeps the save's recipe book and runs the jobs and guests, the windows and panels, and the debug rows. Its records
+/// (dish, kitchen and dining pieces, guest goal and groups, research) are added in the data phase.
 /// </summary>
 public sealed class HouseOfPancakesMod : IMod, IModDataPhase
 {
@@ -32,7 +33,7 @@ public sealed class HouseOfPancakesMod : IMod, IModDataPhase
     PancakesSystem? _latest;
 
     /// <summary>
-    /// Adds the kitchen records.
+    /// Adds the mod's records.
     /// </summary>
     public void EditData(ModDataContext context)
     {
@@ -49,14 +50,32 @@ public sealed class HouseOfPancakesMod : IMod, IModDataPhase
         context.Log($"{catalogue.All.Count} ingredients");
 
         long dishBase = DishBase(context.Data);
-        context.AddSystem("house-of-pancakes", _ => _latest = new PancakesSystem(catalogue, dishBase), SystemAnchor.End);
+        var purpose = context.RngPurpose;
+        context.AddSystem("house-of-pancakes", build => _latest = new PancakesSystem(catalogue, dishBase, build.Data, purpose), SystemAnchor.End);
         context.AddJobType(Cooks.Type, Cooks.Name);
         context.AddJobOffer(Cooks.Offer);
+        context.AddJobType(Stewards.Type, Stewards.Name);
+        context.AddJobOffer(Stewards.Offer);
+        context.AddGoalType(Dining.Row, "House of Pancakes: dining at the restaurant");
         context.AddUi(new StoveWindow(() => _latest, context.Enqueue, () => context.Tick));
         context.AddUi(new WelcomeWindow(() => _latest, context.Enqueue, () => context.Tick));
         context.AddUi(new DishTooltip(() => _latest));
+        context.AddUi(new GuestPanels(() => _latest));
         context.AddDebugCommand("House of Pancakes: sample recipe names (count)", debug => Samples(debug, catalogue), hasField: true);
         context.AddDebugCommand("House of Pancakes: list ingredients", _ => Told(context, Ingredients(catalogue)));
+        context.AddDebugCommand("House of Pancakes: send guests (kind)", debug => Send(context, debug), hasField: true);
+    }
+
+    /// <summary>
+    /// Queues a group of the typed guest kind (drifters, traders, hunters or shek) for the next tick, whatever the hours and pacing say.
+    /// </summary>
+    string Send(ModContext context, DebugCommandContext debug)
+    {
+        string key = debug.Field.Trim().ToLowerInvariant();
+        if (GuestKinds.All.FirstOrDefault(k => k.Key == key) is null) return $"Kinds: {string.Join(", ", GuestKinds.All.Select(k => k.Key))}";
+
+        context.Enqueue(new SendGuestsCommand(key) { Tick = debug.Tick });
+        return $"Sending {key} to the restaurant.";
     }
 
     /// <summary>

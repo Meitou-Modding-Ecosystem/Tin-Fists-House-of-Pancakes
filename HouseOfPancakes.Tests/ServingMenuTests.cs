@@ -49,6 +49,7 @@ public sealed class ServingMenuTests
             new ApproveIngredientCommand(Kitchen.Bread, true) { Tick = 1 },
             new OfferDishCommand(toast.Key, true) { Tick = 1 },
             new OpeningHoursCommand(8, 20) { Tick = 1 },
+            new LargestGroupCommand(4) { Tick = 1 },
         ]);
 
         var saved = new MemoryStream();
@@ -61,6 +62,7 @@ public sealed class ServingMenuTests
         Assert.Equal([Kitchen.Bread], menu.Approved);
         Assert.Equal([toast.Key], menu.Dishes);
         Assert.Equal((8, 20), (menu.OpensAt, menu.ClosesAt));
+        Assert.Equal(4, menu.LargestGroup);
         Assert.NotNull(loaded.View.Find(toast.Key));
     }
 
@@ -91,6 +93,29 @@ public sealed class ServingMenuTests
         loaded.Read(saved);
 
         Assert.Empty(loaded.View.Menu.Dishes);
+    }
+
+    [Fact]
+    public void A_save_from_before_the_group_limit_lets_in_the_largest_groups()
+    {
+        var saved = new MemoryStream();
+        using (var writer = new BinaryWriter(saved, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            writer.Write((byte)2);
+            new RecipeBook().Write(writer);
+            writer.Write(0);
+            writer.Write(0);
+            writer.Write((byte)8);
+            writer.Write((byte)20);
+            writer.Write(0);
+        }
+
+        saved.Position = 0;
+        var loaded = new PancakesSystem(Kitchen.Catalogue);
+        loaded.Read(saved);
+
+        Assert.Equal((8, 20, ServingMenu.MostGuests), (loaded.View.Menu.OpensAt, loaded.View.Menu.ClosesAt, loaded.View.Menu.LargestGroup));
+        Assert.Empty(loaded.Guests.Parties);
     }
 
     static World NewWorld() => new(new WorldSettings(), new OpenGroundWalkability((_, _) => 0));

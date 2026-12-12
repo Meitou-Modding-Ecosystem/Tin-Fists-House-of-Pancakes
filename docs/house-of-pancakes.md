@@ -56,7 +56,7 @@ rename a kept recipe.
 
 ## Records
 
-Made in the data phase from the merged data (`Records/KitchenRecords.cs`), so the mod ships no game content. Saves and other mods name them by
+Made in the data phase from the merged data (`Records/`), so the mod ships no game content. Saves and other mods name them by
 these ids.
 
 | Record | Id | Made from | What it is |
@@ -65,6 +65,9 @@ these ids.
 | Restaurant Stove | `10-HouseOfPancakes.mod` | Cooking Stove (`1944-gamedata.base`) | an 8x8 store no hauler fills (`itemtype limit` BUILDING): only its cook puts ingredients in |
 | Serving Table | `11-HouseOfPancakes.mod` | Small Table (`3471-otto.mod`) | an 8x8 store for dishes only |
 | Welcome Stand | `12-HouseOfPancakes.mod` | Shop Counter (`3469-otto.mod`) | no storage; its window sets the Serving Menu |
+| Dining Table (2, 4, 6 seats) | `13-`, `14-`, `15-HouseOfPancakes.mod` | Small Table (`3471-otto.mod`), Table (`3472-otto.mod`), Round table (`900-gamedata.base`) | no storage; guests sit round it |
+| Dining at the restaurant | `90-HouseOfPancakes.mod` | new `AI_TASK`, task type 5303, urgent | the guest goal, added to every race's and the player faction's `AI Goals` |
+| Restaurant guests | `1002-` to `1306-HouseOfPancakes.mod` | each guest kind's squad template | `1000 + 100 x kind + size`: the leader plus size - 1 of its first member, `dont multiply` |
 
 The pieces sit in the RESTAURANT build menu and found a player outpost where they stand, once Culinary Arts is done.
 
@@ -74,7 +77,7 @@ First research bench projects, paid in Books like the game's own Cooking (`Recor
 
 | Project | Id | Cost | Hours | Needs | Unlocks |
 | --- | --- | --- | --- | --- | --- |
-| Culinary Arts | `80-HouseOfPancakes.mod` | 3 Books | 5 | | Restaurant Stove, Serving Table, Welcome Stand |
+| Culinary Arts | `80-HouseOfPancakes.mod` | 3 Books | 5 | | Restaurant Stove, Serving Table, Welcome Stand, the dining tables |
 | Mixology | `81-HouseOfPancakes.mod` | 3 Books | 4 | Culinary Arts | serving drinks |
 
 ## Cooking grid
@@ -113,13 +116,40 @@ recipe's name from the save's book and its worth. A recipe cooked for the first 
 An owned Welcome Stand's panel has a Serving Menu button. Its window (`Kitchen/WelcomeWindow.cs`) sets the save's one Serving Menu
 (`Kitchen/ServingMenu.cs`, saved with the recipe book):
 
-- Top: the opening hours (open all day until changed; hours that pass midnight wrap round).
+- Top: the opening hours (open all day until changed; hours that pass midnight wrap round) and the largest group let in (2 to 6, at first 6).
 - Left: every ingredient with how many the stand's base holds, an On/Off switch to approve it for cooking, and a button to show only those in
   the base. The names drag onto the grid.
 - Centre: the grid as on the stove, but a right click on an empty cell marks it X (kept empty by the search). Check Recipes lists the best X
   recipes of the approved ingredients (Check Recipes, above), filled cells fixed and X cells left out.
 - Right: the found recipes with their service quality; a click loads one into the grid, its switch puts it on the menu.
 - Bottom: the menu's dishes (at most 6), each with its ingredients in three rows and a Take off button.
+
+## Dining tables
+
+A table seats 2, 4 or 6 (`Guests/Seating.cs`). Its seats go evenly round it from its front, each 4 units past its edge as the game's footprint
+measures it (10 units from its centre where there is no measure), the sitter facing the table. A group sits at one table: among the player's
+tables within 100 m of the stand that no group holds and that seat it, the one with the fewest seats, then the nearest.
+
+## Guests
+
+Guest groups (`Guests/Dining.cs`) are the kinds Bathhouse sends: drifters, traders, bounty hunters and Shek, whichever are at peace with the
+player. Until the reputation milestone every kind may come.
+
+- A group sets out when the restaurant is open, the menu holds a dish, a Welcome stand has a dining table within 100 m, no pause is on, fewer
+  than *Most guest groups at once* (setting, 2) are out, and *Hours between guests* (setting, 6) have passed since the last.
+- Its size is rolled from 2 up to the menu's largest group and the stand's largest table. It spawns 80 to 150 m away as a held platoon and walks
+  to the stand, where its people wait side by side 4 m in front of it.
+- The group arrives when the first of it reaches the stand. The steward seats it (below); waiting more than 1 hour first lowers its tip.
+- A group still unserved 4 hours after it arrived leaves hungry, and no group comes for 3 days.
+- Seated guests sit on the floor at their seats. A guest's status box says what it waits for and the hours before its group leaves. The stand's
+  panel shows how many wait to be seated and any pause; a table's shows the group seated there.
+- Debug row "send guests (kind)" sends a group now, whatever the hours and pacing.
+
+## Steward
+
+The Welcome Stand offers "Work as: Seat Guests" (task type 5302, `Guests/Stewards.cs`), a permanent job. The steward stands at its post 1.5 m in
+front of the stand. When a group waits and a table fits it, a steward standing at its post seats it: the steward walks to the table and back,
+and the guests walk to their seats. Without a steward on duty a group waits until it leaves.
 
 ## Value
 
@@ -140,10 +170,9 @@ same inputs always give the same list.
 
 The owner's rules for the parts still to come:
 
-- Guests come in groups of 2 to 6 during the Welcome stand's open hours, sit at 2, 4 or 6 seat tables, and each orders 10 to 30 seconds after
-  sitting (after drinks, when the drinks menu is on), picking at random from the active menu of up to 6 dishes.
-- An order shows in a speech bubble, on the guest's and the table's panel, and as a gold line on screen (setting). Guests leave after 4 hours
-  unserved; then none come for 3 days.
+- Each seated guest orders 10 to 30 seconds after the server reaches the table (after drinks, when the drinks menu is on), picking at random from
+  the active menu of up to 6 dishes.
+- An order shows in a speech bubble, on the guest's and the table's panel, and as a gold line on screen (setting).
 - A server serves every table within 100 m of the table it was assigned at. Cooks will cook what guests order rather than one recipe on repeat.
 - Bill = the food and drink's worth x (1 + service quality): over 2 hours -10%, over 3 hours -30%, no decoration -20%, seated after more than
   1 hour at the stand -20%, the recipe's quality, made within 4 hours +20%, +2% per decoration within 100 m up to +10%. Bathhouse's decorations

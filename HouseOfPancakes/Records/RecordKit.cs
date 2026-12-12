@@ -14,6 +14,16 @@ static class RecordKit
     public const string BuildCategory = "RESTAURANT";
 
     /// <summary>
+    /// Lists the piece in the restaurant build menu with its text, building a player outpost where it stands.
+    /// </summary>
+    public static void Listed(FcsRecord record, string text)
+    {
+        record.Strings["building category"] = BuildCategory;
+        record.Strings["Description"] = text;
+        record.Bools["creates player town"] = true;
+    }
+
+    /// <summary>
     /// A new record, as a mod file adds one.
     /// </summary>
     public static FcsRecord New(string id, FcsRecordType type, string name) => new() { StringId = id, Flags = 0x10, Name = name, RecordType = type };

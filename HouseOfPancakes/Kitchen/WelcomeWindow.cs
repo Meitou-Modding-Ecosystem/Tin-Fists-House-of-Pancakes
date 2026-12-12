@@ -167,7 +167,7 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     }
 
     /// <summary>
-    /// An hours button (argument: "open+1", "open-1", "close+1" or "close-1").
+    /// An hours or group button (argument: "open+1", "open-1", "close+1", "close-1", "group+1" or "group-1").
     /// </summary>
     void Hours(UiActionContext context)
     {
@@ -175,6 +175,12 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
 
         var menu = kitchen.View.Menu;
         int step = context.Argument.EndsWith("+1", StringComparison.Ordinal) ? 1 : -1;
+        if (context.Argument.StartsWith("group", StringComparison.Ordinal))
+        {
+            Send(new LargestGroupCommand(menu.LargestGroup + step) { Tick = 0 });
+            return;
+        }
+
         int opens = menu.OpensAt, closes = menu.ClosesAt;
         if (context.Argument.StartsWith("open", StringComparison.Ordinal)) opens = Wrap(opens + step, 0);
         else closes = Wrap(closes + step, 1);
@@ -235,20 +241,25 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     }
 
     /// <summary>
-    /// The opening hours with their buttons, beside the title.
+    /// The opening hours and the largest group with their buttons, beside the title.
     /// </summary>
     void HoursRow(UiNode window, MenuView menu)
     {
-        float left = 330;
+        float left = 320;
         bool allDay = menu.OpensAt == menu.ClosesAt % ServingMenu.DayHours;
-        string text = allDay ? "Open all day" : $"Open from {menu.OpensAt}:00 to {menu.ClosesAt}:00";
-        window.Children.Add(_parts.Text(text, _parts.Styles.Text, left, Margin, 220));
-        left += 220;
+        string text = allDay ? "Open all day" : $"Open {menu.OpensAt}:00 to {menu.ClosesAt}:00";
+        window.Children.Add(_parts.Text(text, _parts.Styles.Text, left, Margin, 170));
+        left += 170;
         foreach (var (caption, argument) in new[] { ("Opens -", "open-1"), ("Opens +", "open+1"), ("Closes -", "close-1"), ("Closes +", "close+1") })
         {
-            window.Children.Add(_parts.Press(caption, _keys.Hours, argument, left, Margin, 90));
-            left += 90 + Gap;
+            window.Children.Add(_parts.Press(caption, _keys.Hours, argument, left, Margin, 80));
+            left += 80 + Gap;
         }
+
+        window.Children.Add(_parts.Text($"Groups up to {menu.LargestGroup}", _parts.Styles.Text, left + Gap, Margin, 130));
+        left += 130 + 2 * Gap;
+        window.Children.Add(_parts.Press("-", _keys.Hours, "group-1", left, Margin, 36));
+        window.Children.Add(_parts.Press("+", _keys.Hours, "group+1", left + 36 + Gap, Margin, 36));
     }
 
     /// <summary>
