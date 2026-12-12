@@ -1,4 +1,5 @@
 using System.Numerics;
+using Meitou.Data.Ui;
 using Meitou.Game.Ui;
 
 namespace HouseOfPancakes.Kitchen;
@@ -7,7 +8,7 @@ namespace HouseOfPancakes.Kitchen;
 /// The mod windows' registered styles.
 /// </summary>
 public sealed record UiStyles(string Window, string Title, string Text, string Hint, string Button, string Chosen, string Cell, string CellChosen,
-    string Box)
+    string Box, string ListButton)
 {
     /// <summary>
     /// Registers the styles with an extension.
@@ -21,7 +22,11 @@ public sealed record UiStyles(string Window, string Title, string Text, string H
         registration.RegisterStyle("chosen", ButtonStyle(new Vector4(0.55f, 0.42f, 0.18f, 1))),
         registration.RegisterStyle("cell", ButtonStyle(new Vector4(0.16f, 0.15f, 0.13f, 1))),
         registration.RegisterStyle("cell-chosen", ButtonStyle(new Vector4(0.62f, 0.48f, 0.2f, 1))),
-        registration.RegisterStyle("box", new UiStyle { Background = new Vector4(0.12f, 0.1f, 0.08f, 0.98f) }));
+        registration.RegisterStyle("box", new UiStyle { Background = new Vector4(0.12f, 0.1f, 0.08f, 0.98f) }),
+        registration.RegisterStyle("list-button", ButtonStyle(new Vector4(0.24f, 0.21f, 0.16f, 1)) with
+        {
+            TextAlign = "Left VCenter", TextPadding = new UiInsets(UiParts.TextInset, 0, UiParts.TextInset, 0),
+        }));
 
     /// <summary>
     /// A label style.
@@ -82,10 +87,10 @@ public sealed class UiParts
     /// A button running <paramref name="action"/> with <paramref name="argument"/>.
     /// </summary>
     public UiNode Press(string caption, string action, string argument, float left, float top, float width, float height = Line,
-        string? style = null, bool enabled = true) => new(NextId("button"), UiNodeKind.Button)
+        string? style = null, bool enabled = true, string tooltip = "") => new(NextId("button"), UiNodeKind.Button)
     {
         Placement = new UiPlacement(width, height, Left: left, Top: top), Style = style ?? Styles.Button, Text = caption, Action = action,
-        Argument = argument, Enabled = enabled,
+        Argument = argument, Enabled = enabled, Tooltip = tooltip,
     };
 
     /// <summary>
@@ -122,6 +127,49 @@ public sealed class UiParts
         Placement = button.Placement, Style = button.Style, Text = button.Text, Action = button.Action, Argument = button.Argument,
         Pointer = events, Tooltip = button.Tooltip,
     };
+
+    /// <summary>
+    /// The room kept between a left-aligned caption and its button's sides, in pixels.
+    /// </summary>
+    public const float TextInset = 6;
+
+    /// <summary>
+    /// A caption's width in pixels when the interface cannot measure it (a headless host): an average letter's.
+    /// </summary>
+    const float LetterWidth = 9;
+
+    /// <summary>
+    /// Text cut to fit <paramref name="width"/> pixels as <paramref name="frame"/> measures it (or by <see cref="LetterWidth"/> where it cannot),
+    /// three dots marking the cut.
+    /// </summary>
+    public static string Fit(UiFrameContext? frame, string text, float width)
+    {
+        if (WidthOf(frame, text) <= width) return text;
+
+        int low = 0, high = text.Length - 1;
+        while (low < high)
+        {
+            int mid = (low + high + 1) / 2;
+            if (WidthOf(frame, Shortened(text, mid)) <= width) low = mid;
+            else high = mid - 1;
+        }
+
+        return Shortened(text, low);
+    }
+
+    /// <summary>
+    /// The first <paramref name="length"/> characters of a text and three dots.
+    /// </summary>
+    static string Shortened(string text, int length) => text[..length].TrimEnd() + "...";
+
+    /// <summary>
+    /// A caption's width in pixels.
+    /// </summary>
+    static float WidthOf(UiFrameContext? frame, string text)
+    {
+        float measured = frame?.Measure(text).X ?? 0;
+        return measured > 0 ? measured : text.Length * LetterWidth;
+    }
 
     /// <summary>
     /// Text cut to <paramref name="most"/> characters, a full stop marking the cut.

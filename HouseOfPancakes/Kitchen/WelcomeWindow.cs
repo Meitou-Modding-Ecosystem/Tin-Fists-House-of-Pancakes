@@ -18,9 +18,15 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     #region Layout
 
     /// <summary>
-    /// The window's size and distance from the top of the screen.
+    /// The window's size where the screen has room, its distance from the top of the screen and the room it keeps from the screen's other
+    /// edges.
     /// </summary>
-    const float Width = 1200, Height = 680, Top = 20;
+    const float Wide = 1560, Tall = 680, Top = 20, Edge = 20;
+
+    /// <summary>
+    /// The width of the middle column (the grid and Check Recipes).
+    /// </summary>
+    const float CentreWidth = 516;
 
     /// <summary>
     /// The margin around the window's contents and the gap between rows.
@@ -28,9 +34,14 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     const float Margin = 14, Gap = 6;
 
     /// <summary>
-    /// The side lists' width, a grid cell's side, the switches' width and the menu strip's height.
+    /// The ingredient list's width, a grid cell's side, the switches' width and the menu strip's height.
     /// </summary>
     const float ListWidth = 300, Cell = 80, Switch = 56, MenuHeight = 130;
+
+    /// <summary>
+    /// The room a scroll list keeps on its right for its scroll bar.
+    /// </summary>
+    const float ScrollBar = 20;
 
     /// <summary>
     /// Where a list row's button starts, after its switch.
@@ -50,6 +61,16 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     /// Makes the window's nodes.
     /// </summary>
     readonly UiParts _parts = new();
+
+    /// <summary>
+    /// This frame's window size: <see cref="Wide"/> by <see cref="Tall"/>, less where the screen is smaller.
+    /// </summary>
+    float _width = Wide, _height = Tall;
+
+    /// <summary>
+    /// This frame, which measures captions; null outside a frame.
+    /// </summary>
+    UiFrameContext? _frame;
 
     /// <summary>
     /// The grid.
@@ -120,7 +141,7 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
             registration.RegisterAction("welcome-hours", Hours));
 
         registration.AddBuildingActions(Lines);
-        string control = registration.RegisterControl("welcome", _ => Window());
+        string control = registration.RegisterControl("welcome", Window);
         registration.Contribute(UiSlots.Overlay, frame => frame.CreateControl(control), order: 21);
     }
 
@@ -226,24 +247,42 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     /// <summary>
     /// The window's node this frame: hidden while closed or before the first world.
     /// </summary>
-    UiNode Window()
+    public UiNode Window(UiFrameContext? frame)
     {
         _parts.Begin();
+        _frame = frame;
         if (_stand is null || system() is not { } kitchen) return new UiNode(_parts.Node) { Visible = false };
 
-        var placement = new UiPlacement(Width, Height, Left: new UiLength(-Width / 2, 0.5f), Top: Top);
+        _width = Fit(frame?.Viewport.Width ?? 0, Wide, 2 * Edge);
+        _height = Fit(frame?.Viewport.Height ?? 0, Tall, Top + Edge);
+        var placement = new UiPlacement(_width, _height, Left: new UiLength(-_width / 2, 0.5f), Top: Top);
         var window = new UiNode(_parts.Node) { Placement = placement, Style = _parts.Styles.Window };
         window.Children.Add(_parts.Text("Serving Menu", _parts.Styles.Title, Margin, Margin, 300));
-        window.Children.Add(_parts.Press("Close", _keys.Close, "", Width - Margin - 80, Margin, 80));
+        window.Children.Add(_parts.Press("Close", _keys.Close, "", _width - Margin - 80, Margin, 80));
         HoursRow(window, kitchen.View.Menu);
 
-        float listHeight = Height - 2 * Margin - 2 * (UiParts.Line + Gap) - MenuHeight - Gap;
+        float listHeight = _height - 2 * Margin - 2 * (UiParts.Line + Gap) - MenuHeight - Gap;
         Ingredients(window, kitchen, listHeight);
         Centre(window, kitchen);
         Results(window, kitchen, listHeight);
         MenuStrip(window, kitchen);
-        if (_grid.Question(kitchen, Width, Height) is { } question) window.Children.Add(question);
+        if (_grid.Question(kitchen, _width, _height) is { } question) window.Children.Add(question);
         return window;
+    }
+
+    /// <summary>
+    /// A window side: <paramref name="wanted"/>, less where the screen (<paramref name="screen"/>, 0 when unknown) has not room for it and
+    /// <paramref name="kept"/> more.
+    /// </summary>
+    static float Fit(float screen, float wanted, float kept) => screen > 0 ? Math.Min(wanted, screen - kept) : wanted;
+
+    /// <summary>
+    /// The found recipes' column: its left edge and width, the rest of the window after the middle column.
+    /// </summary>
+    (float Left, float Width) ResultsColumn()
+    {
+        float left = Margin + ListWidth + 2 * Margin + CentreWidth + 2 * Margin;
+        return (left, Math.Max(_width - Margin - left, Switch + Gap));
     }
 
     /// <summary>
@@ -295,7 +334,8 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
             if (_inBaseOnly && count == 0) continue;
 
             list.Children.Add(Row(Toggle(approved.Contains(ingredient.Id), "On", "Off", _keys.Approve, ingredient.Id),
-                _grid.IngredientButton(ingredient.Id, $"{ingredient.Name} ({count})", ListWidth - 20 - AfterSwitch, AfterSwitch)));
+                _grid.IngredientButton(ingredient.Id, $"{ingredient.Name} ({count})", ListWidth - ScrollBar - AfterSwitch, AfterSwitch),
+                ListWidth));
         }
 
         window.Children.Add(list);
@@ -307,7 +347,7 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     void Centre(UiNode window, PancakesSystem kitchen)
     {
         float left = Margin + ListWidth + 2 * Margin;
-        float width = Width - 2 * ListWidth - 6 * Margin;
+        float width = CentreWidth;
         float top = Margin + UiParts.Line + Gap;
         float gridLeft = left + (width - _grid.Width) / 2;
         top += _grid.Build(window, kitchen, gridLeft, top) + Gap;
@@ -318,24 +358,28 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     }
 
     /// <summary>
-    /// The found recipes: each loads into the grid, and its switch puts it on the menu.
+    /// The found recipes: each loads into the grid, and its switch puts it on the menu. A name too long for its bar is cut, the whole of it in
+    /// the bar's tooltip, and sits at the bar's left.
     /// </summary>
     void Results(UiNode window, PancakesSystem kitchen, float height)
     {
-        float left = Width - Margin - ListWidth;
+        var (left, width) = ResultsColumn();
         float top = Margin + UiParts.Line + Gap;
-        window.Children.Add(_parts.Text($"Recipes found: {_found.Count}", _parts.Styles.Text, left, top, ListWidth));
-        var list = _parts.Scroll("found", left, top + UiParts.Line + Gap, ListWidth, height);
+        window.Children.Add(_parts.Text($"Recipes found: {_found.Count}", _parts.Styles.Text, left, top, width));
+        var list = _parts.Scroll("found", left, top + UiParts.Line + Gap, width, height);
         var menu = kitchen.View.Menu.Dishes;
+        float bar = width - ScrollBar - AfterSwitch;
         foreach (var found in _found)
         {
             string key = found.Grid.Key;
             string caption = $"{GridDesigner.ShownName(kitchen, found.Grid)} (+{found.Quality}%)";
-            list.Children.Add(Row(Toggle(menu.Contains(key), "Menu", "Add", _keys.Offer, key),
-                _parts.Press(caption, _grid.LoadAction, key, AfterSwitch, 0, ListWidth - 20 - AfterSwitch, UiParts.Line - 4)));
+            string shown = UiParts.Fit(_frame, caption, bar - 2 * UiParts.TextInset);
+            var button = _parts.Press(shown, _grid.LoadAction, key, AfterSwitch, 0, bar, UiParts.Line - 4, _parts.Styles.ListButton,
+                tooltip: caption);
+            list.Children.Add(Row(Toggle(menu.Contains(key), "Menu", "Add", _keys.Offer, key), button, width));
         }
 
-        if (_found.Count == 0) list.Children.Add(_parts.Text(_foundNote, _parts.Styles.Hint, 0, 0, ListWidth - 20));
+        if (_found.Count == 0) list.Children.Add(_parts.Text(_foundNote, _parts.Styles.Hint, 0, 0, width - ScrollBar));
         window.Children.Add(list);
     }
 
@@ -344,8 +388,8 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     /// </summary>
     void MenuStrip(UiNode window, PancakesSystem kitchen)
     {
-        float top = Height - Margin - MenuHeight;
-        float width = (Width - 2 * Margin - (ServingMenu.MaxDishes - 1) * Gap) / ServingMenu.MaxDishes;
+        float top = _height - Margin - MenuHeight;
+        float width = (_width - 2 * Margin - (ServingMenu.MaxDishes - 1) * Gap) / ServingMenu.MaxDishes;
         var dishes = kitchen.View.Menu.Dishes;
         for (int k = 0; k < ServingMenu.MaxDishes; k++)
         {
@@ -381,11 +425,11 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
         id is { Length: > 0 } ? UiParts.Cut(kitchen.Catalogue.Find(id)?.Name ?? id, 9) : ".";
 
     /// <summary>
-    /// A list row: a switch, then a button placed after it (<see cref="AfterSwitch"/>).
+    /// A list row of a list <paramref name="width"/> wide: a switch, then a button placed after it (<see cref="AfterSwitch"/>).
     /// </summary>
-    UiNode Row(UiNode toggle, UiNode button)
+    UiNode Row(UiNode toggle, UiNode button, float width)
     {
-        var row = _parts.Panel("row", "", 0, 0, ListWidth - 20, UiParts.Line - 4);
+        var row = _parts.Panel("row", "", 0, 0, width - ScrollBar, UiParts.Line - 4);
         row.Children.Add(toggle);
         row.Children.Add(button);
         return row;
