@@ -65,7 +65,16 @@ these ids.
 | Restaurant Stove | `10-HouseOfPancakes.mod` | Cooking Stove (`1944-gamedata.base`) | an 8x8 store no hauler fills (`itemtype limit` BUILDING): only its cook puts ingredients in |
 | Serving Table | `11-HouseOfPancakes.mod` | Small Table (`3471-otto.mod`) | an 8x8 store for dishes only |
 
-Both pieces sit in the RESTAURANT build menu and found a player outpost where they stand. They need no research yet.
+Both pieces sit in the RESTAURANT build menu and found a player outpost where they stand, once Culinary Arts is done.
+
+## Research
+
+First research bench projects, paid in Books like the game's own Cooking (`Records/ResearchRecords.cs`, Crafting list):
+
+| Project | Id | Cost | Hours | Needs | Unlocks |
+| --- | --- | --- | --- | --- | --- |
+| Culinary Arts | `80-HouseOfPancakes.mod` | 3 Books | 5 | | Restaurant Stove, Serving Table |
+| Mixology | `81-HouseOfPancakes.mod` | 3 Books | 4 | Culinary Arts | serving drinks |
 
 ## Cooking grid
 

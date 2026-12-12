@@ -68,6 +68,27 @@ public sealed class RecordTests
         Assert.True(piece.Bools["creates player town"]);
     }
 
+    [Fact]
+    public void Culinary_arts_unlocks_the_stove_and_serving_table_for_three_books_and_five_hours()
+    {
+        var research = Game().Find(Ids.CulinaryResearch)!;
+
+        Assert.Equal(1, research.Ints["level"]);
+        Assert.Equal(5, research.Ints["time"]);
+        Assert.Equal([("16855-nodes_otto1.mod", 3)], research.GetReferences("cost").Select(l => (l.TargetStringId, l.Values.Value0)));
+        Assert.Equal([Ids.Stove, Ids.ServingTable], research.GetReferences("enable buildings").Select(l => l.TargetStringId));
+    }
+
+    [Fact]
+    public void Mixology_follows_culinary_arts_for_three_books_and_four_hours()
+    {
+        var research = Game().Find(Ids.MixologyResearch)!;
+
+        Assert.Equal(4, research.Ints["time"]);
+        Assert.Equal([("16855-nodes_otto1.mod", 3)], research.GetReferences("cost").Select(l => (l.TargetStringId, l.Values.Value0)));
+        Assert.Equal([Ids.CulinaryResearch], research.GetReferences("requirements").Select(l => l.TargetStringId));
+    }
+
     /// <summary>
     /// The loaded game, or a skip without an install.
     /// </summary>

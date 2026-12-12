@@ -11,7 +11,7 @@ public static class PancakesData
     /// <summary>
     /// Every record. Throws when the game lacks a record one copies.
     /// </summary>
-    public static IReadOnlyList<FcsRecord> Records(GameDatabase game) => [.. KitchenRecords.Build(game)];
+    public static IReadOnlyList<FcsRecord> Records(GameDatabase game) => [.. KitchenRecords.Build(game), .. ResearchRecords.Build()];
 
     /// <summary>
     /// The records as a data file, for tests that apply them as a .mod file would be.

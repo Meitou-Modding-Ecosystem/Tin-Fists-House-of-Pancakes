@@ -25,4 +25,9 @@ public static class Ids
     /// The serving table that holds cooked dishes for the servers (<c>BUILDING</c>).
     /// </summary>
     public const string ServingTable = "11-" + FileName;
+
+    /// <summary>
+    /// Research: Culinary Arts unlocks the stove and serving table; Mixology, after it, unlocks serving drinks (<c>RESEARCH</c>).
+    /// </summary>
+    public const string CulinaryResearch = "80-" + FileName, MixologyResearch = "81-" + FileName;
 }
