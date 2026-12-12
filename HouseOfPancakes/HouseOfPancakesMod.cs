@@ -56,6 +56,8 @@ public sealed class HouseOfPancakesMod : IMod, IModDataPhase
         context.AddJobOffer(Cooks.Offer);
         context.AddJobType(Stewards.Type, Stewards.Name);
         context.AddJobOffer(Stewards.Offer);
+        context.AddJobType(Servers.Type, Servers.Name);
+        context.AddJobOffer(Servers.Offer);
         context.AddGoalType(Dining.Row, "House of Pancakes: dining at the restaurant");
         context.AddUi(new StoveWindow(() => _latest, context.Enqueue, () => context.Tick));
         context.AddUi(new WelcomeWindow(() => _latest, context.Enqueue, () => context.Tick));

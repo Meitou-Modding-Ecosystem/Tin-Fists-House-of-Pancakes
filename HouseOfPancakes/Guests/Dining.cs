@@ -2,12 +2,14 @@ using System.Collections.Immutable;
 using System.Numerics;
 using HouseOfPancakes.Cooking;
 using HouseOfPancakes.Kitchen;
+using HouseOfPancakes.Recipes;
 using HouseOfPancakes.Records;
 using Meitou.Data.Gameplay.Ai;
 using Meitou.Simulation;
 using Meitou.Simulation.Ai;
 using Meitou.Simulation.Construction;
 using Meitou.Simulation.Factions;
+using Meitou.Simulation.Items;
 using Meitou.Simulation.Movement;
 using Meitou.Simulation.Population;
 
@@ -15,10 +17,12 @@ namespace HouseOfPancakes.Guests;
 
 /// <summary>
 /// The restaurant's guests (docs/house-of-pancakes.md "Guests"): groups sent for while the restaurant is open, walked to the Welcome stand, seated by
-/// the steward at a table that fits them, and sent away after <see cref="GiveUp"/> hours unserved, after which no group comes for
-/// <see cref="PauseHours"/>. The guest goal walks and sits them. <paramref name="data"/> is null in tests that never send for guests.
+/// the steward at a table that fits them, ordering from the menu once a server stands at the table, eating what the server brings and paying when
+/// the server brings the bill. A group unserved <see cref="GiveUp"/> hours after it arrived leaves, after which no group comes for
+/// <see cref="PauseHours"/>. The guest goal walks and sits them. <paramref name="data"/> is null in tests that never send for guests;
+/// <paramref name="kitchen"/> names and prices the dishes (null: no names, nothing paid).
 /// </summary>
-public sealed class Dining(PopulationData? data, RngPurpose purpose, Stewards stewards) : IModGoal
+public sealed class Dining(PopulationData? data, RngPurpose purpose, Stewards stewards, DiningKitchen? kitchen = null) : IModGoal
 {
     #region State
 
@@ -132,9 +136,15 @@ public sealed class Dining(PopulationData? data, RngPurpose purpose, Stewards st
         foreach (var party in _parties.Values.Where(p => p.Enlisted).ToList()) Attend(world, party);
         foreach (var (who, guest) in _present)
         {
-            if (guest.Phase == GuestPhase.Seated && world.Characters.TryResolveNext(who, out int slot)) KeepSeated(world, slot, guest);
+            if (AtTable(guest.Phase) && world.Characters.TryResolveNext(who, out int slot)) KeepSeated(world, slot, guest);
+            if (guest.Phase == GuestPhase.Eating && world.Tick >= guest.EatenAt) guest.Phase = GuestPhase.Eaten;
         }
     }
+
+    /// <summary>
+    /// Whether a guest in this phase is at its table.
+    /// </summary>
+    public static bool AtTable(GuestPhase phase) => phase is GuestPhase.Seated or GuestPhase.Ordered or GuestPhase.Eating or GuestPhase.Eaten;
 
     /// <summary>
     /// Sends for a group of a kind now, whatever the hours and pacing say (the debug row); false when it could not.
@@ -147,12 +157,12 @@ public sealed class Dining(PopulationData? data, RngPurpose purpose, Stewards st
     /// </summary>
     void Schedule(World world, ServingMenu menu, PancakesSettings settings)
     {
-        if (settings.HoursBetweenGroups <= 0 || _parties.Count >= settings.MostGroups) return;
+        if (menu.GroupsPerDay <= 0 || _parties.Count >= settings.MostGroups) return;
         if (world.GameHours < NextGroupAt || world.GameHours < PausedUntil) return;
         if (menu.Dishes.Count == 0 || !menu.IsOpen(world.GameHours % ServingMenu.DayHours) || OpenStand(world) is not { } stand) return;
         if (data is null || Arrivals.Pick(world, data, Serial, purpose) is not { } kind) return;
 
-        NextGroupAt = world.GameHours + settings.HoursBetweenGroups;
+        NextGroupAt = world.GameHours + menu.HoursBetweenGroups;
         Send(world, menu, stand, kind);
     }
 
@@ -319,7 +329,7 @@ public sealed class Dining(PopulationData? data, RngPurpose purpose, Stewards st
             return;
         }
 
-        if (world.GameHours - party.ArrivedAt > GiveUp)
+        if (world.GameHours - party.ArrivedAt > GiveUp && Members(party).Any(Unserved))
         {
             WalkOut(world, party);
             return;
@@ -359,16 +369,23 @@ public sealed class Dining(PopulationData? data, RngPurpose purpose, Stewards st
     }
 
     /// <summary>
-    /// A group leaves unserved: told to the player, and no group comes for <see cref="PauseHours"/>.
+    /// A group leaves with some of it unserved: those who ate pay, the rest leave hungry, the player is told, and no group comes for
+    /// <see cref="PauseHours"/>.
     /// </summary>
     void WalkOut(World world, Party party)
     {
+        if (TableOf(world, party) is { } table) Charge(world, party, table);
+        if (Members(party).FirstOrDefault(Unserved) is { } speaker) Say(world, speaker, GuestLines.Leaving);
         foreach (var guest in Members(party)) Done(world, guest);
 
         PausedUntil = world.GameHours + PauseHours;
-        string name = GuestKinds.All.FirstOrDefault(k => k.Key == party.Kind)?.Name ?? party.Kind;
-        world.Post($"{name} left the restaurant hungry after {GiveUp:0} hours. No guests will come for {PauseHours / 24:0} days.");
+        world.Post($"{KindName(party)} left the restaurant hungry after {GiveUp:0} hours. No guests will come for {PauseHours / 24:0} days.");
     }
+
+    /// <summary>
+    /// Whether a guest is still here and has had no dish.
+    /// </summary>
+    static bool Unserved(Guest guest) => guest.Phase is GuestPhase.Arriving or GuestPhase.Seated or GuestPhase.Ordered;
 
     /// <summary>
     /// A seated guest: sits down once it stands at its seat; one that got up sits again.
@@ -376,6 +393,7 @@ public sealed class Dining(PopulationData? data, RngPurpose purpose, Stewards st
     void KeepSeated(World world, int slot, Guest guest)
     {
         if (TableOf(world, guest) is not { } table || !ModGoals.Holds(world, slot, Row)) return;
+
 
         ref readonly var hot = ref world.Characters.Next[slot];
         if (hot.Task == (byte)CharacterTask.GoTo) return;
@@ -394,6 +412,7 @@ public sealed class Dining(PopulationData? data, RngPurpose purpose, Stewards st
         hot.Yaw = Seating.FacingTable(table, seat);
 
         guest.Sitting = TaskStart.Start(world, slot, new TaskRequest(CharacterTask.Rest, Row, TaskSource.Goal)) == StartResult.Started;
+        if (guest.Sitting && guest.ReadyAt < 0) guest.ReadyAt = world.Tick + Delay(world, guest, OrderSalt);
         return guest.Sitting;
     }
 
@@ -427,10 +446,235 @@ public sealed class Dining(PopulationData? data, RngPurpose purpose, Stewards st
     /// <summary>
     /// The table a guest's group was seated at; null before, or when it is gone.
     /// </summary>
-    BuildSite? TableOf(World world, Guest guest) =>
-        _parties.GetValueOrDefault(guest.Party)?.Table is { } id && world.Buildings.Find(id) is { } table && Seating.IsTable(world, table)
-            ? table
-            : null;
+    BuildSite? TableOf(World world, Guest guest) => _parties.GetValueOrDefault(guest.Party) is { } party ? TableOf(world, party) : null;
+
+    /// <summary>
+    /// The table a group was seated at; null before, or when it is gone.
+    /// </summary>
+    static BuildSite? TableOf(World world, Party party) =>
+        party.Table is { } id && world.Buildings.Find(id) is { } table && Seating.IsTable(world, table) ? table : null;
+
+    #endregion
+
+    #region Service
+
+    /// <summary>
+    /// Seconds after first sitting down before a guest is ready to order, and seconds a guest eats: each rolled between these.
+    /// </summary>
+    public const float FewestSeconds = 10, MostSeconds = 30;
+
+    /// <summary>
+    /// Seconds a server stands at a table before the first order (the owner's "about 5 seconds").
+    /// </summary>
+    public const float ServerPause = 5;
+
+    /// <summary>
+    /// The order delay roll's counter salt.
+    /// </summary>
+    const ulong OrderSalt = 0x0DE2_5A17;
+
+    /// <summary>
+    /// The eating time roll's counter salt.
+    /// </summary>
+    const ulong EatSalt = 0xEA75_0D15;
+
+    /// <summary>
+    /// The dish choice roll's counter salt.
+    /// </summary>
+    const ulong DishSalt = 0xD15C_401C;
+
+    /// <summary>
+    /// The recipes guests are waiting for and how many of each, the oldest order first.
+    /// </summary>
+    public IEnumerable<(string Key, int Count)> Wanted() =>
+        _guests.Values
+            .Where(g => g.Phase == GuestPhase.Ordered && g.Order is not null)
+            .GroupBy(g => g.Order!, StringComparer.Ordinal)
+            .OrderBy(g => g.Min(x => x.OrderedAt))
+            .ThenBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => (g.Key, g.Count()));
+
+    /// <summary>
+    /// The seated groups at tables within <see cref="Seating.Reach"/> of <paramref name="anchor"/> with someone still to order, not in
+    /// <paramref name="attended"/>, the longest seated first.
+    /// </summary>
+    public IEnumerable<(Party Party, BuildSite Table)> ToOrder(World world, BuildSite anchor, IReadOnlySet<string> attended) =>
+        Served(world, anchor, attended).Where(p => Members(p.Party).Any(g => g.Phase == GuestPhase.Seated));
+
+    /// <summary>
+    /// The seated groups at tables within reach of <paramref name="anchor"/>, not in <paramref name="attended"/>, whose guests have all eaten.
+    /// </summary>
+    public IEnumerable<(Party Party, BuildSite Table)> BillDue(World world, BuildSite anchor, IReadOnlySet<string> attended) =>
+        Served(world, anchor, attended).Where(p => Members(p.Party).Where(g => g.Phase != GuestPhase.Done).All(g => g.Phase == GuestPhase.Eaten)
+            && Members(p.Party).Any(g => g.Phase == GuestPhase.Eaten));
+
+    /// <summary>
+    /// The guests at tables within reach of <paramref name="anchor"/> waiting for a dish, not in <paramref name="claimed"/>, the oldest order
+    /// first.
+    /// </summary>
+    public IEnumerable<(Guest Guest, BuildSite Table)> Hungry(World world, BuildSite anchor, IReadOnlySet<ulong> claimed) =>
+        Served(world, anchor, new HashSet<string>())
+            .SelectMany(p => Members(p.Party).Where(g => g.Phase == GuestPhase.Ordered && !claimed.Contains(g.Who.Value)).Select(g => (g, p.Table)))
+            .OrderBy(x => x.g.OrderedAt)
+            .ThenBy(x => x.g.Who.Value);
+
+    /// <summary>
+    /// The guest with a lasting id; null for none.
+    /// </summary>
+    public Guest? Find(ulong who) => _guests.GetValueOrDefault(who);
+
+    /// <summary>
+    /// The group with a tag; null for none.
+    /// </summary>
+    public Party? PartyOf(string tag) => _parties.GetValueOrDefault(tag);
+
+    /// <summary>
+    /// A server stands at a group's table: each seated guest ready to order (sitting long enough, and the server there <see cref="ServerPause"/>
+    /// seconds) orders from the menu. True once nobody at the table is left to order.
+    /// </summary>
+    public bool TakeOrders(World world, Party party, long serverSince, ServingMenu menu, PancakesSettings settings)
+    {
+        if (world.Tick - serverSince < Ticks(world, ServerPause)) return false;
+
+        foreach (var guest in Members(party).Where(g => g.Phase == GuestPhase.Seated && g.Sitting && g.ReadyAt >= 0 && world.Tick >= g.ReadyAt))
+            Order(world, guest, menu, settings);
+
+        return Members(party).All(g => g.Phase != GuestPhase.Seated);
+    }
+
+    /// <summary>
+    /// What a group at a table ordered, as the server calls it at the stove.
+    /// </summary>
+    public string Call(Party party)
+    {
+        var dishes = Members(party)
+            .Where(g => g.Order is not null && g.Phase == GuestPhase.Ordered)
+            .GroupBy(g => g.Order!, StringComparer.Ordinal)
+            .Select(g => g.Count() == 1 ? NameOf(g.Key) : $"{g.Count()} {NameOf(g.Key)}");
+        return GuestLines.Call(string.Join(" and ", dishes));
+    }
+
+    /// <summary>
+    /// A server brings a guest its dish: the guest starts eating, the dish is fresh when cooked within <see cref="Bills.FreshHours"/>. False when
+    /// the guest is not waiting for this dish.
+    /// </summary>
+    public bool Serve(World world, ulong who, ItemInstance dish)
+    {
+        if (Find(who) is not { Phase: GuestPhase.Ordered } guest || Dishes.KeyOf(dish) != guest.Order) return false;
+
+        double cooked = Dishes.CookedAt(dish);
+        guest.Phase = GuestPhase.Eating;
+        guest.ServedAt = world.GameHours;
+        guest.Fresh = !double.IsNaN(cooked) && world.GameHours - cooked <= Bills.FreshHours;
+        guest.EatenAt = world.Tick + Delay(world, guest, EatSalt);
+        return true;
+    }
+
+    /// <summary>
+    /// A server brings a group the bill: every guest who ate pays and the group leaves happy.
+    /// </summary>
+    public void Settle(World world, Party party)
+    {
+        if (TableOf(world, party) is not { } table) return;
+
+        long paid = Charge(world, party, table);
+        if (Members(party).FirstOrDefault(g => g.Phase == GuestPhase.Done) is { } speaker) Say(world, speaker, GuestLines.Paying);
+        world.Post($"{KindName(party)} paid {paid} cats.");
+    }
+
+    /// <summary>
+    /// Every guest of a group who ate pays its bill (<see cref="Bills"/>) and is done; what they paid together.
+    /// </summary>
+    long Charge(World world, Party party, BuildSite table)
+    {
+        long paid = 0;
+        int decorations = Bills.DecorationsNear(world, table);
+        foreach (var guest in Members(party).Where(g => g.Phase is GuestPhase.Eating or GuestPhase.Eaten && g.Order is not null))
+        {
+            paid += BillOf(guest, party, decorations);
+            Done(world, guest);
+        }
+
+        world.Player.Money += paid;
+        return paid;
+    }
+
+    /// <summary>
+    /// What a guest who ate pays: its dish's worth times one plus the recipe's quality and its service's.
+    /// </summary>
+    long BillOf(Guest guest, Party party, int decorations)
+    {
+        if (kitchen is null) return 0;
+
+        var grid = RecipeGrid.FromKey(guest.Order!);
+        var service = new Bills.Service(guest.ServedAt - guest.OrderedAt, guest.Fresh, decorations, party.WaitedLong);
+        return Bills.Bill(DishValue.Worth(grid, kitchen.Catalogue), DishValue.Quality(grid, kitchen.Catalogue), service);
+    }
+
+    /// <summary>
+    /// A guest orders a dish picked at random from the menu, says it, and the order flashes on screen when the setting is on; with nothing on the
+    /// menu it orders nothing and leaves.
+    /// </summary>
+    void Order(World world, Guest guest, ServingMenu menu, PancakesSettings settings)
+    {
+        if (menu.Dishes.Count == 0)
+        {
+            Done(world, guest);
+            return;
+        }
+
+        float roll = Rng.Float(Rng.Hash(world.Seed, guest.Who.Value, purpose, DishSalt ^ (ulong)world.Tick));
+        string key = menu.Dishes[(int)(roll * menu.Dishes.Count) % menu.Dishes.Count];
+        guest.Order = key;
+        guest.OrderedAt = world.GameHours;
+        guest.Phase = GuestPhase.Ordered;
+        kitchen?.Ordered(key);
+
+        string dish = NameOf(key);
+        var who = world.LastingIds.Find(guest.Who);
+        Say(world, guest, GuestLines.Ordering(dish, guest.Who.Value));
+        if (settings.FlashOrders) world.Post($"{world.Characters.NameOf(who)} ordered {dish}.");
+    }
+
+    /// <summary>
+    /// The groups seated at tables within reach of <paramref name="anchor"/>, not in <paramref name="attended"/>, the longest seated first.
+    /// </summary>
+    IEnumerable<(Party Party, BuildSite Table)> Served(World world, BuildSite anchor, IReadOnlySet<string> attended)
+    {
+        foreach (var party in _parties.Values.OrderBy(p => p.SeatedAt).ThenBy(p => p.Tag, StringComparer.Ordinal))
+        {
+            if (attended.Contains(party.Tag) || TableOf(world, party) is not { } table) continue;
+            if (Base.Flat(table.Position, anchor.Position) <= Seating.Reach) yield return (party, table);
+        }
+    }
+
+    /// <summary>
+    /// A recipe's name in the save's book; its key without a kitchen.
+    /// </summary>
+    string NameOf(string key) => kitchen?.Name(key) ?? key;
+
+    /// <summary>
+    /// A guest's line over its head.
+    /// </summary>
+    static void Say(World world, Guest guest, string line)
+    {
+        var who = world.LastingIds.Find(guest.Who);
+        if (!who.IsNone) world.Bark(who, line);
+    }
+
+    /// <summary>
+    /// A wait of <see cref="FewestSeconds"/> to <see cref="MostSeconds"/> in ticks, rolled for a guest.
+    /// </summary>
+    long Delay(World world, Guest guest, ulong salt)
+    {
+        float roll = Rng.Float(Rng.Hash(world.Seed, guest.Who.Value, purpose, salt ^ (ulong)world.Tick));
+        return Ticks(world, FewestSeconds + roll * (MostSeconds - FewestSeconds));
+    }
+
+    /// <summary>
+    /// Seconds as ticks.
+    /// </summary>
+    static long Ticks(World world, float seconds) => (long)Math.Ceiling(seconds / world.TickSeconds);
 
     #endregion
 
@@ -445,7 +689,7 @@ public sealed class Dining(PopulationData? data, RngPurpose purpose, Stewards st
     bool IModGoal.Start(World world, in ModGoalStart ask)
     {
         if (!_present.TryGetValue(ask.Id, out var guest) || _parties.GetValueOrDefault(guest.Party) is not { } party) return false;
-        if (guest.Phase == GuestPhase.Seated) return ToTable(world, ask.Slot, guest);
+        if (AtTable(guest.Phase)) return ToTable(world, ask.Slot, guest);
         if (world.Buildings.Find(party.Stand) is not { } stand) return false;
 
         var spot = WaitSpot(stand, party, guest);
@@ -487,9 +731,9 @@ public sealed class Dining(PopulationData? data, RngPurpose purpose, Stewards st
         var waits = ImmutableDictionary.CreateBuilder<CharacterId, GuestWait>();
         foreach (var (who, guest) in _present)
         {
-            if (_parties.GetValueOrDefault(guest.Party) is not { } party || double.IsNaN(party.ArrivedAt) || guest.Phase == GuestPhase.Done) continue;
+            var party = _parties.GetValueOrDefault(guest.Party);
+            if (party is null || double.IsNaN(party.ArrivedAt) || WaitingFor(guest) is not { } what) continue;
 
-            string what = guest.Phase == GuestPhase.Seated ? "a server" : "a table";
             waits[who] = new GuestWait(what, GiveUp - (world.GameHours - party.ArrivedAt));
         }
 
@@ -497,23 +741,48 @@ public sealed class Dining(PopulationData? data, RngPurpose purpose, Stewards st
     }
 
     /// <summary>
-    /// The bars of each stand and table, by site id: how many wait at a stand and when guests come next; who sits at a table.
+    /// What a guest is waiting for; null when it is not waiting (eating, or leaving).
+    /// </summary>
+    string? WaitingFor(Guest guest) => guest.Phase switch
+    {
+        GuestPhase.Arriving => "a table",
+        GuestPhase.Seated => "a server",
+        GuestPhase.Ordered => $"the {NameOf(guest.Order!)}",
+        GuestPhase.Eaten => "the bill",
+        _ => null,
+    };
+
+    /// <summary>
+    /// The bars of each stand and table, by site id: how many wait at a stand and any pause; each guest's order at a table.
     /// </summary>
     public ImmutableDictionary<string, ImmutableArray<DiningRow>> Rows(World world)
     {
         var rows = ImmutableDictionary.CreateBuilder<string, ImmutableArray<DiningRow>>(StringComparer.Ordinal);
         foreach (var stand in world.Buildings.All.Where(s => IsStand(world, s))) rows[stand.Id] = StandRows(world, stand);
-        foreach (var party in _parties.Values.Where(p => p.Table is not null))
+        foreach (var party in _parties.Values.Where(p => p.Table is not null)) rows[party.Table!] = TableRows(world, party);
+
+        return rows.ToImmutable();
+    }
+
+    /// <summary>
+    /// A table's bars: the group seated there, then each guest's order and how it stands.
+    /// </summary>
+    ImmutableArray<DiningRow> TableRows(World world, Party party)
+    {
+        var rows = ImmutableArray.CreateBuilder<DiningRow>();
+        int seated = Members(party).Count(g => AtTable(g.Phase));
+        rows.Add(new DiningRow("Seated", $"{KindName(party)} ({seated})", "The group the steward seated here."));
+        foreach (var guest in Members(party).Where(g => g.Order is not null && AtTable(g.Phase)))
         {
-            int seated = Members(party).Count(g => g.Phase == GuestPhase.Seated);
-            rows[party.Table!] = [new DiningRow("Seated", $"{KindName(party)} ({seated})", "The group the steward seated here.")];
+            string state = guest.Phase == GuestPhase.Ordered ? $"{world.GameHours - guest.OrderedAt:0.0} h" : "served";
+            rows.Add(new DiningRow(NameOf(guest.Order!), state, "An order. Past 2 hours the tip drops, past 3 hours more."));
         }
 
         return rows.ToImmutable();
     }
 
     /// <summary>
-    /// A stand's bars: the guests waiting to be seated, and when the next group may come.
+    /// A stand's bars: the guests waiting to be seated, and any pause.
     /// </summary>
     ImmutableArray<DiningRow> StandRows(World world, BuildSite stand)
     {
@@ -537,36 +806,19 @@ public sealed class Dining(PopulationData? data, RngPurpose purpose, Stewards st
     #region Save
 
     /// <summary>
-    /// Writes the groups, the guests and the pacing.
+    /// Writes the groups, the guests and the pacing (<see cref="DiningSave"/>).
     /// </summary>
-    public void Write(BinaryWriter writer)
-    {
-        writer.Write(NextGroupAt);
-        writer.Write(PausedUntil);
-        writer.Write(Serial);
-        writer.Write(_parties.Count);
-        foreach (var party in _parties.Values.OrderBy(p => p.Tag, StringComparer.Ordinal)) WriteParty(writer, party);
-
-        writer.Write(_guests.Count);
-        foreach (var guest in _guests.Values.OrderBy(g => g.Who.Value)) WriteGuest(writer, guest);
-    }
+    public void Write(BinaryWriter writer) => DiningSave.Write(writer, this);
 
     /// <summary>
-    /// Reads what <see cref="Write"/> wrote.
+    /// Reads what <see cref="Write"/> wrote, in save format <paramref name="version"/>.
     /// </summary>
-    public void Read(BinaryReader reader)
+    public void Read(BinaryReader reader, int version = DiningSave.Version)
     {
         _parties.Clear();
         _guests.Clear();
         _present = [];
-        NextGroupAt = reader.ReadDouble();
-        PausedUntil = reader.ReadDouble();
-        Serial = reader.ReadInt32();
-        int parties = reader.ReadInt32();
-        for (int i = 0; i < parties; i++) Restore(ReadParty(reader));
-
-        int guests = reader.ReadInt32();
-        for (int i = 0; i < guests; i++) Restore(ReadGuest(reader));
+        DiningSave.Read(reader, this, version);
     }
 
     /// <summary>
@@ -577,56 +829,7 @@ public sealed class Dining(PopulationData? data, RngPurpose purpose, Stewards st
         hasher.Add(Serial);
         hasher.Add(_parties.Count);
         hasher.Add(_guests.Count);
-        hasher.Add(_guests.Values.Count(g => g.Phase == GuestPhase.Seated));
-    }
-
-    /// <summary>
-    /// Writes one group.
-    /// </summary>
-    static void WriteParty(BinaryWriter writer, Party party)
-    {
-        writer.Write(party.Tag);
-        writer.Write(party.Kind);
-        writer.Write(party.Stand);
-        writer.Write(party.SentAt);
-        writer.Write(party.Enlisted);
-        writer.Write(party.ArrivedAt);
-        writer.Write(party.Table ?? "");
-        writer.Write(party.SeatedAt);
-    }
-
-    /// <summary>
-    /// Reads one group.
-    /// </summary>
-    static Party ReadParty(BinaryReader reader)
-    {
-        var party = new Party { Tag = reader.ReadString(), Kind = reader.ReadString(), Stand = reader.ReadString(), SentAt = reader.ReadDouble() };
-        party.Enlisted = reader.ReadBoolean();
-        party.ArrivedAt = reader.ReadDouble();
-        string table = reader.ReadString();
-        party.Table = table.Length > 0 ? table : null;
-        party.SeatedAt = reader.ReadDouble();
-        return party;
-    }
-
-    /// <summary>
-    /// Writes one guest.
-    /// </summary>
-    static void WriteGuest(BinaryWriter writer, Guest guest)
-    {
-        writer.Write(guest.Who.Value);
-        writer.Write(guest.Party);
-        writer.Write(guest.Place);
-        writer.Write((byte)guest.Phase);
-    }
-
-    /// <summary>
-    /// Reads one guest.
-    /// </summary>
-    static Guest ReadGuest(BinaryReader reader)
-    {
-        var who = new LastingId(reader.ReadUInt64());
-        return new Guest { Who = who, Party = reader.ReadString(), Place = reader.ReadInt32(), Phase = (GuestPhase)reader.ReadByte() };
+        foreach (var phase in _guests.Values.OrderBy(g => g.Who.Value).Select(g => g.Phase)) hasher.Add((int)phase);
     }
 
     #endregion

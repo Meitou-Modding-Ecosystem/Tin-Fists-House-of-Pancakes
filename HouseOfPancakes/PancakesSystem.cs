@@ -15,9 +15,9 @@ namespace HouseOfPancakes;
 /// <summary>
 /// The mod's world state (docs/house-of-pancakes.md): the save's recipe book and the recipe each stove is set to. Changes come in as commands
 /// from the windows, so every one lands between ticks and is saved with the world; the windows read the <see cref="View"/> published after each.
-/// It runs the Cook and Seat Guests jobs and the guests, and prices dishes by their recipe. <paramref name="dishBase"/> is the Dish record's own
-/// trade value, which a dish's price is scaled from (0: prices left alone); <paramref name="data"/> the world's population data guests are sent
-/// from (null: no guests come, as in tests of the kitchen alone).
+/// It runs the Cook, Seat Guests and Serve Tables jobs and the guests, and prices dishes by their recipe. <paramref name="dishBase"/> is the
+/// Dish record's own trade value, which a dish's price is scaled from (0: prices left alone); <paramref name="data"/> the world's population
+/// data guests are sent from (null: no guests come, as in tests of the kitchen alone).
 /// </summary>
 public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase = 0, PopulationData? data = null, RngPurpose purpose = default)
     : ITickSystem, IModSaveData, IStateHashed, IChooserOwner, ITradePriceFilter
@@ -43,9 +43,19 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
     Dining? _dining;
 
     /// <summary>
+    /// The Serve Tables job, made on first use (it serves the guests).
+    /// </summary>
+    Servers? _servers;
+
+    /// <summary>
     /// The work bars shown over cooks.
     /// </summary>
     readonly WorkBars _bars = new();
+
+    /// <summary>
+    /// The latest tick seen, which an order is noted at.
+    /// </summary>
+    long _tick;
 
     /// <summary>
     /// Whether the book changed outside a command (a dish cooked), so the view is published at the next step.
@@ -73,9 +83,10 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
     readonly List<string> _sends = [];
 
     /// <summary>
-    /// The save format's version: 1 the recipe book and the stoves, 2 adds the Serving Menu, 3 its largest group and the guests.
+    /// The save format's version: 1 the recipe book and the stoves, 2 adds the Serving Menu, 3 its largest group and the guests, 4 its groups a
+    /// day and the guests' orders and meals.
     /// </summary>
-    const byte Version = 3;
+    const byte Version = 4;
 
     /// <summary>
     /// The recipe key each stove (by site id) is set to.
@@ -120,7 +131,12 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
     /// <summary>
     /// The guests.
     /// </summary>
-    public Dining Guests => _dining ??= new Dining(data, purpose, _stewards);
+    public Dining Guests => _dining ??= new Dining(data, purpose, _stewards, new DiningKitchen(Catalogue, NameOf, Ordered));
+
+    /// <summary>
+    /// The Serve Tables job.
+    /// </summary>
+    public Servers ServerJobs => _servers ??= new Servers(() => Guests);
 
     /// <summary>
     /// The recipe key a stove is set to, or null.
@@ -130,6 +146,7 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
     /// <inheritdoc />
     public void Inputs(World world, IReadOnlyList<SimCommand> commands)
     {
+        _tick = world.Tick;
         bool fresh = Seed != world.Seed;
         Seed = world.Seed;
         bool changed = false;
@@ -143,6 +160,7 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
     {
         chooser.Jobs(Cooks.Type, CookJobs);
         chooser.Jobs(Stewards.Type, _stewards);
+        chooser.Jobs(Servers.Type, ServerJobs);
         chooser.Goal(Dining.Row, Guests);
     }
 
@@ -156,6 +174,7 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
         _stewards.Step(world);
         SendQueued(world);
         Guests.Step(world, Menu, PancakesSettings.Current);
+        ServerJobs.Step(world, Menu, PancakesSettings.Current);
         _waits = Guests.Waits(world);
         _rows = Guests.Rows(world);
         _stock = StandStock(world);
@@ -185,6 +204,27 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
     public void Cooked(string key)
     {
         if (Book.Find(RecipeGrid.FromKey(key).Key) is null) _dirty |= See(key) is not null;
+    }
+
+    /// <summary>
+    /// A recipe's name in the book, naming it now if it was never seen.
+    /// </summary>
+    string NameOf(string key)
+    {
+        var entry = See(key);
+        _dirty |= entry is not null;
+        return entry?.Shown ?? key;
+    }
+
+    /// <summary>
+    /// Notes a guest ordered a recipe now: the stove's window lists it among the recipes ordered.
+    /// </summary>
+    void Ordered(string key)
+    {
+        if (See(key) is not { } entry) return;
+
+        entry.LastOrdered = _tick;
+        _dirty = true;
     }
 
     /// <inheritdoc />
@@ -225,6 +265,9 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
                 return true;
             case LargestGroupCommand group:
                 Menu.SetLargestGroup(group.Guests);
+                return true;
+            case GroupsPerDayCommand perDay:
+                Menu.SetGroupsPerDay(perDay.Groups);
                 return true;
             case SendGuestsCommand send:
                 _sends.Add(send.Kind);
@@ -329,13 +372,13 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
         if (version > Version) throw new InvalidDataException($"Save version {version} is newer than this mod ({Version}).");
 
         Book.Read(reader);
-        if (version >= 2) Menu.Read(reader, group: version >= 3);
+        if (version >= 2) Menu.Read(reader, group: version >= 3, perDay: version >= 4);
 
         _stoves.Clear();
         int stoves = reader.ReadInt32();
         for (int i = 0; i < stoves; i++) _stoves[reader.ReadString()] = reader.ReadString();
 
-        if (version >= 3) Guests.Read(reader);
+        if (version >= 3) Guests.Read(reader, version >= 4 ? DiningSave.Version : 1);
 
         Publish();
     }
@@ -349,6 +392,7 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
         hasher.Add(_stoves.Count);
         hasher.Add(CookJobs.Busy);
         hasher.Add(_stewards.OnDuty);
+        hasher.Add(ServerJobs.OnDuty);
         Menu.Hash(ref hasher);
         Guests.Hash(ref hasher);
     }

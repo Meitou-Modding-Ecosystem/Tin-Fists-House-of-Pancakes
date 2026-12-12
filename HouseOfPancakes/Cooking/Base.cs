@@ -72,6 +72,28 @@ public static class Base
             .FirstOrDefault(site => Goods.StoreOf(world, site)?.HasRoomFor(dish) == true);
 
     /// <summary>
+    /// The base's serving tables and stoves holding a dish of the recipe <paramref name="key"/>, nearest first, with that dish.
+    /// </summary>
+    public static IEnumerable<(BuildSite Site, ItemInstance Dish)> DishesOf(World world, BuildSite piece, string key)
+    {
+        var holders = PiecesOf(world, piece)
+            .Where(p => p.Record is Ids.ServingTable or Ids.Stove)
+            .OrderBy(p => Flat(p.Position, piece.Position));
+        foreach (var site in holders)
+        {
+            if (Goods.StoreOf(world, site)?.Items.Find(i => Dishes.KeyOf(i) == key) is { } dish) yield return (site, dish);
+        }
+    }
+
+    /// <summary>
+    /// How many dishes of the recipe <paramref name="key"/> the base's serving tables and stoves hold.
+    /// </summary>
+    public static int DishCount(World world, BuildSite piece, string key) =>
+        PiecesOf(world, piece)
+            .Where(p => p.Record is Ids.ServingTable or Ids.Stove)
+            .Sum(p => Goods.StoreOf(world, p)?.Items.Count(i => Dishes.KeyOf(i) == key) ?? 0);
+
+    /// <summary>
     /// Where a worker stands to use a piece: in front of it.
     /// </summary>
     public static Vector3 FrontOf(BuildSite site) => site.Position + Vector3.Transform(new Vector3(0, 0, Front), site.Rotation);

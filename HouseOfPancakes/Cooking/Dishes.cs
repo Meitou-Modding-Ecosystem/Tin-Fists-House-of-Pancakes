@@ -1,3 +1,4 @@
+using System.Globalization;
 using HouseOfPancakes.Recipes;
 using HouseOfPancakes.Records;
 using Meitou.Simulation;
@@ -8,10 +9,26 @@ namespace HouseOfPancakes.Cooking;
 
 /// <summary>
 /// Cooked dishes (docs/house-of-pancakes.md "Dishes"): one Dish record for every recipe, the recipe's key kept in the item's tag under the mod's id,
-/// its hunger points in the item's charges.
+/// its hunger points in the item's charges, and the game hour it was cooked in a second tag.
 /// </summary>
 public static class Dishes
 {
+    /// <summary>
+    /// The tag the game hour a dish was cooked is kept under.
+    /// </summary>
+    public const string CookedTag = HouseOfPancakesMod.Id + ".cooked";
+
+    /// <summary>
+    /// Notes the game hour a dish was cooked.
+    /// </summary>
+    public static void Stamp(ItemInstance dish, double hour) => dish.SetTag(CookedTag, hour.ToString("R", CultureInfo.InvariantCulture));
+
+    /// <summary>
+    /// The game hour a dish was cooked; NaN when unknown.
+    /// </summary>
+    public static double CookedAt(ItemInstance dish) =>
+        double.TryParse(dish.TagOf(CookedTag), NumberStyles.Float, CultureInfo.InvariantCulture, out double hour) ? hour : double.NaN;
+
     /// <summary>
     /// A new dish of <paramref name="grid"/>, or null when the world has no item factory.
     /// </summary>

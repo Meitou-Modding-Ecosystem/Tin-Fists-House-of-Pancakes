@@ -15,7 +15,9 @@ public sealed record Leg(Vector3 Point, double Hours, Func<World, int, bool> Don
 
 /// <summary>
 /// The cook's next errand at a stove (docs/house-of-pancakes.md "Cook"), worked out fresh each time: carry a dish to a serving table, fetch one
-/// missing ingredient from the base's stores into the stove (only when the base holds the whole recipe), or cook the stove's recipe once everything is in it. Null when there is nothing to do.
+/// missing ingredient from the base's stores into the stove (only when the base holds the whole recipe), or cook once everything is in it. The
+/// recipe is the oldest order the base's serving tables do not already cover and the base can make, else the stove's own recipe. Null when there
+/// is nothing to do.
 /// </summary>
 public sealed class CookPlan(PancakesSystem kitchen)
 {
@@ -36,9 +38,8 @@ public sealed class CookPlan(PancakesSystem kitchen)
     {
         var carried = Goods.Carried(world, slot);
         if (carried?.Items.Find(Dishes.IsDish) is { } held) return Queue(Serve(world, stove, held));
-        if (kitchen.StoveRecipe(stove.Id) is not { } key || Goods.StoreOf(world, stove) is not { } larder) return null;
+        if (Goods.StoreOf(world, stove) is not { } larder || Recipe(world, stove, larder, carried) is not { } grid) return null;
 
-        var grid = RecipeGrid.FromKey(key);
         if (Dishes.Make(world, grid, kitchen.Catalogue) is not { } probe || Base.TableFor(world, stove, probe) is null) return null;
 
         var missing = Missing(grid, larder);
@@ -49,6 +50,20 @@ public sealed class CookPlan(PancakesSystem kitchen)
         if (!InBase(world, stove, grid, larder, carried)) return null;
 
         return Queue(Fetch(world, stove, ingredient, lacking), Stock(stove, grid));
+    }
+
+    /// <summary>
+    /// What the cook makes: the oldest order not yet covered by dishes in the base whose ingredients the base holds, else the stove's recipe.
+    /// </summary>
+    RecipeGrid? Recipe(World world, BuildSite stove, Inventory larder, Inventory? carried)
+    {
+        foreach (var (key, ordered) in kitchen.Guests.Wanted())
+        {
+            var wanted = RecipeGrid.FromKey(key);
+            if (Base.DishCount(world, stove, key) < ordered && InBase(world, stove, wanted, larder, carried)) return wanted;
+        }
+
+        return kitchen.StoveRecipe(stove.Id) is { } own ? RecipeGrid.FromKey(own) : null;
     }
 
     #region Legs
@@ -141,6 +156,7 @@ public sealed class CookPlan(PancakesSystem kitchen)
             for (int i = 0; i < need; i++) Goods.Take(larder, ingredient);
         }
 
+        Dishes.Stamp(dish, world.GameHours);
         if (!carried.Add(dish)) larder.Add(dish);
         kitchen.Cooked(grid.Key);
         world.Machines.Touch();

@@ -13,7 +13,7 @@ public enum GuestPhase : byte
     Arriving,
 
     /// <summary>
-    /// Seated: walking to its seat, or sitting at the table.
+    /// Seated: walking to its seat, or sitting at the table waiting to order.
     /// </summary>
     Seated,
 
@@ -21,6 +21,21 @@ public enum GuestPhase : byte
     /// Leaving with its group.
     /// </summary>
     Done,
+
+    /// <summary>
+    /// Ordered, waiting for its dish.
+    /// </summary>
+    Ordered,
+
+    /// <summary>
+    /// Eating its dish.
+    /// </summary>
+    Eating,
+
+    /// <summary>
+    /// Has eaten, waiting for the server to bring the bill.
+    /// </summary>
+    Eaten,
 }
 
 /// <summary>
@@ -104,4 +119,34 @@ public sealed class Guest
     /// Whether it sits at its table (not saved: a loaded guest sits down again).
     /// </summary>
     public bool Sitting { get; set; }
+
+    /// <summary>
+    /// The tick it is ready to order, 10 to 30 seconds after it first sat down; -1 before it sat.
+    /// </summary>
+    public long ReadyAt { get; set; } = -1;
+
+    /// <summary>
+    /// The recipe key it ordered; null before.
+    /// </summary>
+    public string? Order { get; set; }
+
+    /// <summary>
+    /// The game hour it ordered; NaN before.
+    /// </summary>
+    public double OrderedAt { get; set; } = double.NaN;
+
+    /// <summary>
+    /// The game hour its dish came; NaN before.
+    /// </summary>
+    public double ServedAt { get; set; } = double.NaN;
+
+    /// <summary>
+    /// Whether its dish was cooked within <see cref="Bills.FreshHours"/> of coming to the table.
+    /// </summary>
+    public bool Fresh { get; set; }
+
+    /// <summary>
+    /// The tick it finishes eating; -1 before it started.
+    /// </summary>
+    public long EatenAt { get; set; } = -1;
 }

@@ -1,5 +1,6 @@
 using System.Numerics;
 using HouseOfPancakes.Cooking;
+using HouseOfPancakes.Guests;
 using HouseOfPancakes.Recipes;
 using HouseOfPancakes.Records;
 using Meitou.Data;
@@ -16,7 +17,8 @@ namespace HouseOfPancakes.Tests;
 
 /// <summary>
 /// The cook's errands (docs/house-of-pancakes.md "Cook") on the installed game's records: fetch a missing ingredient into the stove, cook once the
-/// stove holds the whole recipe, and nothing without a recipe, a serving table or the ingredient anywhere in the base. Skipped without an install.
+/// stove holds the whole recipe, a guest's order before the stove's recipe, and nothing without a recipe, a serving table or the ingredient
+/// anywhere in the base. Skipped without an install.
 /// </summary>
 public sealed class CookTests
 {
@@ -51,6 +53,30 @@ public sealed class CookTests
     {
         var rig = new Rig();
         rig.Stock(rig.Store, rig.Bread, 5);
+
+        Assert.Null(rig.Plan());
+    }
+
+    [Fact]
+    public void A_guests_order_the_base_can_make_is_cooked_before_the_stoves_recipe()
+    {
+        var rig = new Rig();
+        rig.Stock(rig.Stove, rig.Bread, 1);
+        rig.Ordered(rig.BreadOnly);
+
+        var leg = Assert.Single(rig.Plan()!);
+
+        Assert.Equal(CookPlan.Cooking, leg.Bar);
+    }
+
+    [Fact]
+    public void An_order_already_waiting_on_the_serving_table_is_not_cooked_again()
+    {
+        var rig = new Rig();
+        rig.Stock(rig.Stove, rig.Bread, 1);
+        rig.Ordered(rig.BreadOnly);
+        var dish = Dishes.Make(rig.World, rig.BreadOnly, rig.Kitchen.Catalogue)!;
+        Assert.True(rig.World.Machines.Find(rig.Table.Id)!.Storage!.Add(dish));
 
         Assert.Null(rig.Plan());
     }
@@ -116,6 +142,20 @@ public sealed class CookTests
             var grid = new RecipeGrid([Bread, Meat, null, null, null, null, null, null, null]);
             Kitchen.Inputs(World, recipe ? [new SetStoveRecipeCommand(Stove.Id, grid.Key) { Tick = 1 }] : []);
         }
+
+        /// <summary>
+        /// A guest's order of a recipe (no group needed to be wanted).
+        /// </summary>
+        public void Ordered(RecipeGrid grid)
+        {
+            var guest = new Guest { Who = new LastingId(7), Party = "p", Place = 0, Phase = GuestPhase.Ordered, Order = grid.Key, OrderedAt = 1 };
+            Kitchen.Guests.Restore(guest);
+        }
+
+        /// <summary>
+        /// A recipe of bread alone.
+        /// </summary>
+        public RecipeGrid BreadOnly => new([Bread, null, null, null, null, null, null, null, null]);
 
         /// <summary>
         /// The cook's plan at the stove (no cook spawned: nothing carried).

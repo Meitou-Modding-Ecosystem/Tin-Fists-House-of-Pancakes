@@ -21,7 +21,7 @@ public sealed class GuestTests
     [Fact]
     public void A_group_gets_the_smallest_free_table_that_seats_it()
     {
-        var rig = new Rig();
+        var rig = new DiningRig();
         rig.Site("six", Ids.Table6, new Vector3(100, 0, 0));
         rig.Site("four", Ids.Table4, new Vector3(300, 0, 0));
         rig.Site("two", Ids.Table2, new Vector3(50, 0, 0));
@@ -35,7 +35,7 @@ public sealed class GuestTests
     [Fact]
     public void A_table_past_100_metres_from_the_stand_takes_none_of_its_guests()
     {
-        var rig = new Rig();
+        var rig = new DiningRig();
         rig.Site("far", Ids.Table6, new Vector3(Seating.Reach + 1, 0, 0));
 
         Assert.Null(Seating.FreeTable(rig.World, rig.Stand, 2, new HashSet<string>()));
@@ -45,7 +45,7 @@ public sealed class GuestTests
     [Fact]
     public void Seats_go_round_the_table_from_its_front_and_face_it()
     {
-        var rig = new Rig();
+        var rig = new DiningRig();
         var table = rig.Site("four", Ids.Table4, new Vector3(100, 0, 100));
         var seating = new Seating();
 
@@ -85,7 +85,7 @@ public sealed class GuestTests
     [Fact]
     public void A_group_is_noted_as_arrived_when_it_reaches_the_stand()
     {
-        var rig = new Rig();
+        var rig = new DiningRig();
         rig.Site("two", Ids.Table2, new Vector3(100, 0, 0));
         var party = rig.Party(2, atStand: true);
 
@@ -98,7 +98,7 @@ public sealed class GuestTests
     [Fact]
     public void Without_a_steward_a_group_waits_at_the_stand()
     {
-        var rig = new Rig();
+        var rig = new DiningRig();
         rig.Site("two", Ids.Table2, new Vector3(100, 0, 0));
         var party = rig.Party(2, atStand: true);
 
@@ -113,7 +113,7 @@ public sealed class GuestTests
     [Fact]
     public void The_steward_seats_a_waiting_group_and_walks_it_to_its_table()
     {
-        var rig = new Rig();
+        var rig = new DiningRig();
         var table = rig.Site("two", Ids.Table2, new Vector3(100, 0, 0));
         var party = rig.Party(2, atStand: true);
         rig.Step();
@@ -132,7 +132,7 @@ public sealed class GuestTests
     [Fact]
     public void A_group_seated_after_more_than_an_hour_waited_long()
     {
-        var rig = new Rig();
+        var rig = new DiningRig();
         rig.Site("two", Ids.Table2, new Vector3(100, 0, 0));
         var party = rig.Party(2, atStand: true);
         rig.Step();
@@ -147,7 +147,7 @@ public sealed class GuestTests
     [Fact]
     public void A_group_unserved_for_four_hours_leaves_and_no_guests_come_for_three_days()
     {
-        var rig = new Rig();
+        var rig = new DiningRig();
         rig.Site("two", Ids.Table2, new Vector3(100, 0, 0));
         var party = rig.Party(2, atStand: true);
         rig.Step();
@@ -163,7 +163,7 @@ public sealed class GuestTests
     [Fact]
     public void Groups_and_guests_are_saved()
     {
-        var rig = new Rig();
+        var rig = new DiningRig();
         var party = rig.Party(3, atStand: false);
         party.ArrivedAt = 2;
         party.Table = "two";
@@ -196,77 +196,5 @@ public sealed class GuestTests
         Assert.Equal(ServingMenu.FewestGuests, menu.LargestGroup);
         menu.SetLargestGroup(9);
         Assert.Equal(ServingMenu.MostGuests, menu.LargestGroup);
-    }
-
-    /// <summary>
-    /// A world with a Welcome stand at the origin facing +Z, the player's faction 0, and the guests and stewards.
-    /// </summary>
-    sealed class Rig
-    {
-        public readonly World World;
-        public readonly Stewards Stewards = new();
-        public readonly Dining Dining;
-        public readonly BuildSite Stand;
-
-        public Rig()
-        {
-            World = new World(new WorldSettings(), new OpenGroundWalkability((_, _) => 0)) { GameHours = 10 };
-            World.Player.Faction = 0;
-            Dining = new Dining(null, default, Stewards);
-            Stand = Site("stand", Ids.WelcomeStand, Vector3.Zero);
-        }
-
-        /// <summary>
-        /// A finished piece of the player's.
-        /// </summary>
-        public BuildSite Site(string id, string record, Vector3 at)
-        {
-            var site = new BuildSite { Id = id, Record = record, Materials = [], Position = at, Complete = true, Owner = 0 };
-            World.Buildings.Add(site);
-            return site;
-        }
-
-        /// <summary>
-        /// An enlisted group of drifters of <paramref name="size"/> for the stand, standing at their spots there or far off.
-        /// </summary>
-        public Party Party(int size, bool atStand)
-        {
-            int id = Dining.Parties.Count;
-            var party = new Party { Tag = $"test.{id}", Kind = "drifters", Stand = Stand.Id, SentAt = World.GameHours, Enlisted = true };
-            World.Platoons.Add(new Platoon { Id = id, Origin = 0, TemplateId = "t", Key = (ulong)id, ModTag = party.Tag });
-            Dining.Restore(party);
-            for (int place = 0; place < size; place++)
-            {
-                var at = atStand ? Arrivals.WaitSpot(Stand, place, size) : new Vector3(5000, 0, 5000);
-                var who = Spawn(at);
-                Dining.Restore(new Guest { Who = World.LastingIds.GetOrGive(who), Party = party.Tag, Place = place });
-            }
-
-            return party;
-        }
-
-        /// <summary>
-        /// A steward on duty at its post at the stand, standing still; its slot.
-        /// </summary>
-        public int Steward()
-        {
-            var who = Spawn(Stewards.Post(Stand));
-            var cold = World.Characters.Cold(who.Slot)!;
-            cold.Jobs.Add(new PermaJob(Stewards.Type, Stand.Id));
-            cold.Running = new RunningTask(CharacterTask.Idle, Stewards.Type, TaskSource.Job, 0, CharacterId.None, null, 0);
-            Stewards.Start(World, who.Slot, 0);
-            World.Characters.Next[who.Slot].Task = (byte)CharacterTask.Idle;
-            return who.Slot;
-        }
-
-        /// <summary>
-        /// The guests' step, with no groups sent for.
-        /// </summary>
-        public void Step() => Dining.Step(World, new ServingMenu(), new PancakesSettings { HoursBetweenGroups = 0 });
-
-        /// <summary>
-        /// A person standing at a point.
-        /// </summary>
-        CharacterId Spawn(Vector3 at) => World.Characters.Spawn(new CharacterHot { Position = at, Health = 100 }, new CharacterCold { Name = "G" }, 0);
     }
 }
