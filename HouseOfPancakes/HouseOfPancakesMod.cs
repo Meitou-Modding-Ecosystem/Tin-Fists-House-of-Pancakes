@@ -1,4 +1,6 @@
+using HouseOfPancakes.Kitchen;
 using HouseOfPancakes.Recipes;
+using HouseOfPancakes.Records;
 using Meitou.Modding;
 using Meitou.Simulation;
 
@@ -6,9 +8,10 @@ namespace HouseOfPancakes;
 
 /// <summary>
 /// The mod's entry, named by "entry" in meitou.json (docs/house-of-pancakes.md): finds the ingredients of the loaded data, then registers the
-/// settings, the system that keeps the save's recipe book, and the debug rows.
+/// settings, the system that keeps the save's recipe book, the stove's cooking grid window and the debug rows. Its records (dish, stove,
+/// serving table) are added in the data phase.
 /// </summary>
-public sealed class HouseOfPancakesMod : IMod
+public sealed class HouseOfPancakesMod : IMod, IModDataPhase
 {
     /// <summary>
     /// The mod's manifest id.
@@ -26,6 +29,14 @@ public sealed class HouseOfPancakesMod : IMod
     PancakesSystem? _latest;
 
     /// <summary>
+    /// Adds the kitchen records.
+    /// </summary>
+    public void EditData(ModDataContext context)
+    {
+        foreach (var record in PancakesData.Records(context.Data)) context.Apply(record);
+    }
+
+    /// <summary>
     /// Registers everything the mod runs.
     /// </summary>
     public void Initialize(ModContext context)
@@ -35,6 +46,7 @@ public sealed class HouseOfPancakesMod : IMod
         context.Log($"{catalogue.All.Count} ingredients");
 
         context.AddSystem("house-of-pancakes", _ => _latest = new PancakesSystem(catalogue), SystemAnchor.End);
+        context.AddUi(new StoveWindow(() => _latest, context.Enqueue, () => context.Tick));
         context.AddDebugCommand("House of Pancakes: sample recipe names (count)", debug => Samples(debug, catalogue), hasField: true);
         context.AddDebugCommand("House of Pancakes: list ingredients", _ => Told(context, Ingredients(catalogue)));
     }

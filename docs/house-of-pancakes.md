@@ -54,6 +54,30 @@ The save keeps every recipe seen (cooked, ordered, listed or set on a menu): its
 own name, a favourite flag and the tick it was last ordered (`RecipeBook`, saved by `PancakesSystem`). New ingredients in a later load never
 rename a kept recipe.
 
+## Records
+
+Made in the data phase from the merged data (`Records/KitchenRecords.cs`), so the mod ships no game content. Saves and other mods name them by
+these ids.
+
+| Record | Id | Made from | What it is |
+| --- | --- | --- | --- |
+| Dish | `1-HouseOfPancakes.mod` | Foodcube (`43959-rebirth.mod`) | food made only by the stove, one per stack; each carries its recipe |
+| Restaurant Stove | `10-HouseOfPancakes.mod` | Cooking Stove (`1944-gamedata.base`) | an 8x8 store no hauler fills (`itemtype limit` BUILDING): only its cook puts ingredients in |
+| Serving Table | `11-HouseOfPancakes.mod` | Small Table (`3471-otto.mod`) | an 8x8 store for dishes only |
+
+Both pieces sit in the RESTAURANT build menu and found a player outpost where they stand. They need no research yet.
+
+## Cooking grid
+
+An owned Restaurant Stove's panel has a Cooking grid button. Its window (`Kitchen/StoveWindow.cs`):
+
+- Left: every ingredient. Drag one onto a cell, or pick a cell and click an ingredient to fill it; the pick then moves to the next empty cell.
+- Centre: the 3x3 grid (right click empties a cell), the recipe's name (type a new one, Enter keeps it; empty brings the made one back), its
+  worth, nutrition and service quality, Mark as favourite, Set on stove (an empty grid clears the stove) and Clear grid.
+- Right: the stove's recipe, favourites and recipes ever ordered. Clicking one loads it; over a grid in progress it asks first.
+
+The stove's recipe is saved per building with the recipe book.
+
 ## Value
 
 | What | Rule |
