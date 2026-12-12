@@ -33,9 +33,10 @@ sealed class DiningRig
     /// </summary>
     public readonly List<string> Ordered = [];
 
-    public DiningRig()
+    public DiningRig(ProductionSystem? production = null)
     {
-        World = new World(new WorldSettings(), new OpenGroundWalkability((_, _) => 0)) { GameHours = 10 };
+        ITickSystem[] systems = production is null ? [] : [production];
+        World = new World(new WorldSettings(), new OpenGroundWalkability((_, _) => 0), systems) { GameHours = 10 };
         World.Player.Faction = 0;
         var kitchen = new DiningKitchen(Kitchen.Catalogue, key => "Dish " + key, Ordered.Add);
         Dining = new Dining(null, default, Stewards, kitchen);
@@ -164,5 +165,5 @@ sealed class DiningRig
     /// <summary>
     /// A person standing at a point.
     /// </summary>
-    CharacterId Spawn(Vector3 at) => World.Characters.Spawn(new CharacterHot { Position = at, Health = 100 }, new CharacterCold { Name = "G" }, 0);
+    public CharacterId Spawn(Vector3 at) => World.Characters.Spawn(new CharacterHot { Position = at, Health = 100 }, new CharacterCold { Name = "G" }, 0);
 }

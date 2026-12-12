@@ -12,6 +12,7 @@ using Meitou.Simulation.Factions;
 using Meitou.Simulation.Items;
 using Meitou.Simulation.Movement;
 using Meitou.Simulation.Population;
+using Meitou.Simulation.Production;
 
 namespace HouseOfPancakes.Guests;
 
@@ -40,6 +41,11 @@ public sealed class Dining(PopulationData? data, RngPurpose purpose, Stewards st
     /// How near its spot a guest counts as there, in world units.
     /// </summary>
     public const float Reach = 20;
+
+    /// <summary>
+    /// How near its chair's origin a guest on the chair's task counts as sitting on it, in world units (the game sets it on the origin).
+    /// </summary>
+    const float OnChair = 1;
 
     /// <summary>
     /// Game hours waited at the stand past which the group's tip drops (the owner's number).
@@ -353,8 +359,51 @@ public sealed class Dining(PopulationData? data, RngPurpose purpose, Stewards st
 
         party.Table = table.Id;
         party.SeatedAt = world.GameHours;
-        foreach (var guest in Members(party).Where(g => g.Phase == GuestPhase.Arriving)) ToSeat(world, guest);
+        var seated = Members(party).Where(g => g.Phase == GuestPhase.Arriving).ToList();
+        GiveChairs(world, table, seated);
+        GiveSpots(world, table, seated);
+        foreach (var guest in seated) ToSeat(world, guest);
         stewards.Escort(world, steward, Base.FrontOf(table));
+    }
+
+    /// <summary>
+    /// Gives each guest in place order a free chair of the table (<see cref="Chairs"/>): one no other guest holds and the game would seat it on.
+    /// </summary>
+    void GiveChairs(World world, BuildSite table, IReadOnlyList<Guest> guests)
+    {
+        var held = _guests.Values.Where(g => g.Phase != GuestPhase.Done).Select(g => g.Chair).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var free = new Queue<BuildSite>(Chairs.Round(world, table).Where(c => !held.Contains(c.Id)));
+        foreach (var guest in guests)
+        {
+            guest.Chair = null;
+            while (guest.Chair is null && free.TryDequeue(out var chair))
+            {
+                if (CanSit(world, guest, chair.Id)) guest.Chair = chair.Id;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether the game would seat a guest on a chair now; true for one not in the world yet (it is asked again when it sits down).
+    /// </summary>
+    static bool CanSit(World world, Guest guest, string chair)
+    {
+        var who = world.LastingIds.Find(guest.Who);
+        if (Chairs.Production(world) is not { } production || !world.Characters.TryResolveNext(who, out int slot)) return true;
+
+        return production.CanSit(world, slot, chair) == SeatAnswer.Seated;
+    }
+
+    /// <summary>
+    /// Gives each guest without a chair a floor seat of the table, those clear of the group's chairs first.
+    /// </summary>
+    void GiveSpots(World world, BuildSite table, IReadOnlyList<Guest> guests)
+    {
+        var chairs = guests.Select(g => g.Chair is null ? null : world.Buildings.Find(g.Chair)).OfType<BuildSite>().Select(c => c.Position).ToList();
+        var spots = new Queue<int>(Enumerable.Range(0, Math.Max(Seating.SeatsOf(table.Record), 1))
+            .OrderBy(spot => chairs.Any(at => Base.Flat(Seats.SeatAt(world, table, spot), at) <= Chairs.Clear))
+            .ThenBy(spot => spot));
+        foreach (var guest in guests.Where(g => g.Chair is null)) guest.Spot = spots.TryDequeue(out int spot) ? spot : guest.Place;
     }
 
     /// <summary>
@@ -392,28 +441,63 @@ public sealed class Dining(PopulationData? data, RngPurpose purpose, Stewards st
     /// </summary>
     void KeepSeated(World world, int slot, Guest guest)
     {
-        if (TableOf(world, guest) is not { } table || !ModGoals.Holds(world, slot, Row)) return;
+        if (TableOf(world, guest) is not { } table) return;
+        if (guest.Chair is { } chair)
+        {
+            KeepOnChair(world, slot, guest, table, chair);
+            return;
+        }
 
+        if (!ModGoals.Holds(world, slot, Row)) return;
 
         ref readonly var hot = ref world.Characters.Next[slot];
         if (hot.Task == (byte)CharacterTask.GoTo) return;
         if (guest.Sitting && hot.Task == (byte)CharacterTask.Rest) return;
-        if (Base.Flat(hot.Position, Seats.SeatAt(world, table, guest.Place)) <= Reach) Sit(world, slot, guest, table);
+        if (Base.Flat(hot.Position, Seats.SeatAt(world, table, guest.Spot)) <= Reach) Sit(world, slot, guest, table);
     }
 
     /// <summary>
-    /// Sits the guest on its seat, facing the table, resting on the goal's row; true when it sits.
+    /// A guest with a chair: it sits once the game has put it on the chair; one that got up while its goal holds it is seated again, or sits on
+    /// the floor when the chair is lost to it.
+    /// </summary>
+    void KeepOnChair(World world, int slot, Guest guest, BuildSite table, string chair)
+    {
+        ref readonly var hot = ref world.Characters.Next[slot];
+        var cold = world.Characters.Cold(slot);
+        bool onIt = hot.Task == (byte)CharacterTask.Operate && cold?.OperateSite == chair;
+        if (onIt && world.Buildings.Find(chair) is { } site && Base.Flat(hot.Position, site.Position) <= OnChair)
+        {
+            if (!guest.Sitting) Seated(world, guest);
+            return;
+        }
+
+        guest.Sitting = false;
+        if (!onIt && ModGoals.Holds(world, slot, Row)) ToTable(world, slot, guest, table);
+    }
+
+    /// <summary>
+    /// Sits the guest on its floor seat, facing the table, resting on the goal's row; true when it sits.
     /// </summary>
     bool Sit(World world, int slot, Guest guest, BuildSite table)
     {
-        var seat = Seats.SeatAt(world, table, guest.Place);
+        var seat = Seats.SeatAt(world, table, guest.Spot);
         ref var hot = ref world.Characters.Next[slot];
         hot.Position = seat;
         hot.Yaw = Seating.FacingTable(table, seat);
 
-        guest.Sitting = TaskStart.Start(world, slot, new TaskRequest(CharacterTask.Rest, Row, TaskSource.Goal)) == StartResult.Started;
-        if (guest.Sitting && guest.ReadyAt < 0) guest.ReadyAt = world.Tick + Delay(world, guest, OrderSalt);
-        return guest.Sitting;
+        if (TaskStart.Start(world, slot, new TaskRequest(CharacterTask.Rest, Row, TaskSource.Goal)) != StartResult.Started) return false;
+
+        Seated(world, guest);
+        return true;
+    }
+
+    /// <summary>
+    /// The guest sits at its table: the first time, it is ready to order 10 to 30 seconds later.
+    /// </summary>
+    void Seated(World world, Guest guest)
+    {
+        guest.Sitting = true;
+        if (guest.ReadyAt < 0) guest.ReadyAt = world.Tick + Delay(world, guest, OrderSalt);
     }
 
     /// <summary>
@@ -709,11 +793,18 @@ public sealed class Dining(PopulationData? data, RngPurpose purpose, Stewards st
     /// <summary>
     /// Walks a seated guest to its seat, or sits it down there.
     /// </summary>
-    bool ToTable(World world, int slot, Guest guest)
-    {
-        if (TableOf(world, guest) is not { } table) return false;
+    bool ToTable(World world, int slot, Guest guest) => TableOf(world, guest) is { } table && ToTable(world, slot, guest, table);
 
-        var seat = Seats.SeatAt(world, table, guest.Place);
+    /// <summary>
+    /// Has the game seat a guest on its chair (it walks there and sits); one the chair is lost to (taken, gone) walks to its floor seat, or sits
+    /// down there, instead.
+    /// </summary>
+    bool ToTable(World world, int slot, Guest guest, BuildSite table)
+    {
+        if (guest.Chair is { } chair && Chairs.Production(world)?.SitOn(world, slot, chair, Row, TaskSource.Goal) == SeatAnswer.Seated) return true;
+
+        guest.Chair = null;
+        var seat = Seats.SeatAt(world, table, guest.Spot);
         if (Base.Flat(world.Characters.Next[slot].Position, seat) <= Reach) return Sit(world, slot, guest, table);
 
         return TaskStart.Walk(world, slot, seat, SpeedMode.Walk, Row, TaskSource.Goal) == StartResult.Started;

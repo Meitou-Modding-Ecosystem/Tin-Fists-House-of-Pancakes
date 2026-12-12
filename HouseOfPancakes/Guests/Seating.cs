@@ -96,7 +96,7 @@ public sealed class Seating
         if (_local.TryGetValue(table.Record, out var seats)) return seats;
 
         int count = Math.Max(SeatsOf(table.Record), 1);
-        var gap = world.Systems.OfType<ProductionSystem>().FirstOrDefault()?.Settings.EdgeGap;
+        var gap = Chairs.Production(world)?.Settings.EdgeGap;
         seats = [.. Enumerable.Range(0, count).Select(seat => Measure(table, Direction(seat, count), gap))];
         _local[table.Record] = seats;
         return seats;

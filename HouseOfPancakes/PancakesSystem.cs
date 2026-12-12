@@ -84,9 +84,9 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
 
     /// <summary>
     /// The save format's version: 1 the recipe book and the stoves, 2 adds the Serving Menu, 3 its largest group and the guests, 4 its groups a
-    /// day and the guests' orders and meals.
+    /// day and the guests' orders and meals, 5 the guests' chairs.
     /// </summary>
-    const byte Version = 4;
+    const byte Version = 5;
 
     /// <summary>
     /// The recipe key each stove (by site id) is set to.
@@ -378,7 +378,7 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
         int stoves = reader.ReadInt32();
         for (int i = 0; i < stoves; i++) _stoves[reader.ReadString()] = reader.ReadString();
 
-        if (version >= 3) Guests.Read(reader, version >= 4 ? DiningSave.Version : 1);
+        if (version >= 3) Guests.Read(reader, version - 2);   // save 3 wrote dining format 1, each save since the next format
 
         Publish();
     }

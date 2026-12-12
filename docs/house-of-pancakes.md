@@ -149,7 +149,14 @@ player. Until the reputation milestone every kind may come.
   to the stand, where its people wait side by side 4 m in front of it.
 - The group arrives when the first of it reaches the stand. The steward seats it (below); waiting more than 1 hour first lowers its tip.
 - A group still unserved 4 hours after it arrived leaves hungry, and no group comes for 3 days.
-- Seated guests sit on the floor at their seats. A guest's status box says what it waits for and the hours before its group leaves. The stand's
+- Seated guests sit on the game's chairs round their table, one each in place order, through the engine's own sitting (`ProductionSystem.SitOn`:
+  they walk there, sit facing the table and play the chair's clip). A table's chairs (`Guests/Chairs.cs`) are the player's finished chairs that
+  face the nearest table (chair function flags 1: Stool, Old Stool, Sitting Box, Sitting Pillow) within 15 units of its edge (25 from its
+  centre where there is no measure) whose nearest table is this one; a bench or throne faces its own way and is not one. A chair another guest
+  holds, or one the game would not seat it on (taken, shut off), is skipped. A guest with no chair sits on the floor at a seat of the table,
+  those more than 6 units from the group's chairs first. One whose chair is lost on the way (someone sat there first, it was torn down) sits on
+  the floor instead. The chair is saved; after a load the guest is seated on it again.
+- A guest's status box says what it waits for and the hours before its group leaves. The stand's
   panel shows how many wait to be seated and any pause; a table's shows the group seated there.
 - Debug row "send guests (kind)" sends a group now, whatever the hours and pacing.
 - A group leaves once every guest has paid. One leaving hungry (above) still pays for the dishes eaten; a group where nobody is left unserved
