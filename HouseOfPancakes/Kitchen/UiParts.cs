@@ -1,0 +1,135 @@
+using System.Numerics;
+using Meitou.Game.Ui;
+
+namespace HouseOfPancakes.Kitchen;
+
+/// <summary>
+/// The mod windows' registered styles.
+/// </summary>
+public sealed record UiStyles(string Window, string Title, string Text, string Hint, string Button, string Chosen, string Cell, string CellChosen,
+    string Box)
+{
+    /// <summary>
+    /// Registers the styles with an extension.
+    /// </summary>
+    public static UiStyles Register(UiRegistration registration) => new(
+        registration.RegisterStyle("window", new UiStyle { Background = new Vector4(0.07f, 0.06f, 0.05f, 0.95f) }),
+        registration.RegisterStyle("title", LabelStyle(new Vector4(0.95f, 0.85f, 0.55f, 1), 1.15f)),
+        registration.RegisterStyle("text", LabelStyle(new Vector4(0.92f, 0.92f, 0.88f, 1), 1)),
+        registration.RegisterStyle("hint", LabelStyle(new Vector4(0.7f, 0.7f, 0.66f, 1), 0.9f)),
+        registration.RegisterStyle("button", ButtonStyle(new Vector4(0.24f, 0.21f, 0.16f, 1))),
+        registration.RegisterStyle("chosen", ButtonStyle(new Vector4(0.55f, 0.42f, 0.18f, 1))),
+        registration.RegisterStyle("cell", ButtonStyle(new Vector4(0.16f, 0.15f, 0.13f, 1))),
+        registration.RegisterStyle("cell-chosen", ButtonStyle(new Vector4(0.62f, 0.48f, 0.2f, 1))),
+        registration.RegisterStyle("box", new UiStyle { Background = new Vector4(0.12f, 0.1f, 0.08f, 0.98f) }));
+
+    /// <summary>
+    /// A label style.
+    /// </summary>
+    static UiStyle LabelStyle(Vector4 colour, float scale) => new() { Text = colour, TextScale = scale, TextAlign = "Left VCenter" };
+
+    /// <summary>
+    /// A button style on <paramref name="background"/>.
+    /// </summary>
+    static UiStyle ButtonStyle(Vector4 background) => new()
+    {
+        Background = background,
+        Hover = new Vector4(0.36f, 0.31f, 0.22f, 1),
+        Text = new Vector4(0.95f, 0.92f, 0.85f, 1),
+        TextAlign = "Center",
+    };
+}
+
+/// <summary>
+/// Makes a window's nodes this frame: labels, buttons and scroll lists, each with an id unique within the window.
+/// </summary>
+public sealed class UiParts
+{
+    /// <summary>
+    /// A line's height.
+    /// </summary>
+    public const float Line = 28;
+
+    /// <summary>
+    /// How many nodes were made this frame, for their ids.
+    /// </summary>
+    int _made;
+
+    /// <summary>
+    /// The window's root node id (set on registration).
+    /// </summary>
+    public string Node { get; set; } = "";
+
+    /// <summary>
+    /// The registered styles (set on registration).
+    /// </summary>
+    public UiStyles Styles { get; set; } = null!;
+
+    /// <summary>
+    /// Starts a frame: ids count from 0 again.
+    /// </summary>
+    public void Begin() => _made = 0;
+
+    /// <summary>
+    /// A label.
+    /// </summary>
+    public UiNode Text(string text, string style, float left, float top, float width) => new(NextId("label"), UiNodeKind.Label)
+    {
+        Placement = new UiPlacement(width, Line, Left: left, Top: top), Style = style, Text = text,
+    };
+
+    /// <summary>
+    /// A button running <paramref name="action"/> with <paramref name="argument"/>.
+    /// </summary>
+    public UiNode Press(string caption, string action, string argument, float left, float top, float width, float height = Line,
+        string? style = null, bool enabled = true) => new(NextId("button"), UiNodeKind.Button)
+    {
+        Placement = new UiPlacement(width, height, Left: left, Top: top), Style = style ?? Styles.Button, Text = caption, Action = action,
+        Argument = argument, Enabled = enabled,
+    };
+
+    /// <summary>
+    /// A text box running <paramref name="action"/> on each change and on Enter.
+    /// </summary>
+    public UiNode TextBox(string text, string action, float left, float top, float width, int maxLength, string tooltip, bool enabled = true) =>
+        new(NextId("box"), UiNodeKind.TextBox)
+        {
+            Placement = new UiPlacement(width, Line, Left: left, Top: top), Text = text, Action = action, MaxLength = maxLength,
+            Enabled = enabled, Tooltip = tooltip,
+        };
+
+    /// <summary>
+    /// A scrolling column, named so it keeps its scroll between frames.
+    /// </summary>
+    public UiNode Scroll(string name, float left, float top, float width, float height) => new($"{Node}.{name}", UiNodeKind.ScrollView)
+    {
+        Placement = new UiPlacement(width, height, Left: left, Top: top), Flow = UiFlow.Column, Gap = 4,
+    };
+
+    /// <summary>
+    /// A panel.
+    /// </summary>
+    public UiNode Panel(string name, string style, float left, float top, float width, float height) => new(NextId(name))
+    {
+        Placement = new UiPlacement(width, height, Left: left, Top: top), Style = style,
+    };
+
+    /// <summary>
+    /// A copy of a button that also hears the given pointer events.
+    /// </summary>
+    public static UiNode Pointer(UiNode button, UiPointerEvents events) => new(button.Id, button.Kind)
+    {
+        Placement = button.Placement, Style = button.Style, Text = button.Text, Action = button.Action, Argument = button.Argument,
+        Pointer = events, Tooltip = button.Tooltip,
+    };
+
+    /// <summary>
+    /// Text cut to <paramref name="most"/> characters, a full stop marking the cut.
+    /// </summary>
+    public static string Cut(string text, int most) => text.Length <= most ? text : text[..(most - 1)] + ".";
+
+    /// <summary>
+    /// A new id for a node of <paramref name="kind"/>.
+    /// </summary>
+    string NextId(string kind) => $"{Node}.{kind}{_made++}";
+}

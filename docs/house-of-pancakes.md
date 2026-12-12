@@ -64,8 +64,9 @@ these ids.
 | Dish | `1-HouseOfPancakes.mod` | Foodcube (`43959-rebirth.mod`) | food made only by the stove, one per stack; each carries its recipe |
 | Restaurant Stove | `10-HouseOfPancakes.mod` | Cooking Stove (`1944-gamedata.base`) | an 8x8 store no hauler fills (`itemtype limit` BUILDING): only its cook puts ingredients in |
 | Serving Table | `11-HouseOfPancakes.mod` | Small Table (`3471-otto.mod`) | an 8x8 store for dishes only |
+| Welcome Stand | `12-HouseOfPancakes.mod` | Shop Counter (`3469-otto.mod`) | no storage; its window sets the Serving Menu |
 
-Both pieces sit in the RESTAURANT build menu and found a player outpost where they stand, once Culinary Arts is done.
+The pieces sit in the RESTAURANT build menu and found a player outpost where they stand, once Culinary Arts is done.
 
 ## Research
 
@@ -73,14 +74,14 @@ First research bench projects, paid in Books like the game's own Cooking (`Recor
 
 | Project | Id | Cost | Hours | Needs | Unlocks |
 | --- | --- | --- | --- | --- | --- |
-| Culinary Arts | `80-HouseOfPancakes.mod` | 3 Books | 5 | | Restaurant Stove, Serving Table |
+| Culinary Arts | `80-HouseOfPancakes.mod` | 3 Books | 5 | | Restaurant Stove, Serving Table, Welcome Stand |
 | Mixology | `81-HouseOfPancakes.mod` | 3 Books | 4 | Culinary Arts | serving drinks |
 
 ## Cooking grid
 
 An owned Restaurant Stove's panel has a Cooking grid button. Its window (`Kitchen/StoveWindow.cs`):
 
-- Left: every ingredient. Drag one onto a cell, or pick a cell and click an ingredient to fill it; the pick then moves to the next empty cell.
+- Left: the Serving Menu's approved ingredients (every ingredient until some are approved). Drag one onto a cell, or pick a cell and click an ingredient to fill it; the pick then moves to the next empty cell.
 - Centre: the 3x3 grid (right click empties a cell), the recipe's name (type a new one, Enter keeps it; empty brings the made one back), its
   worth, nutrition and service quality, Mark as favourite, Set on stove (an empty grid clears the stove) and Clear grid.
 - Right: the stove's recipe, favourites and recipes ever ordered. Clicking one loads it; over a grid in progress it asks first.
@@ -106,6 +107,19 @@ The base is the stove's outpost; a stove in no outpost reaches 125 m. Stoves and
 A dish is a Dish item whose tag (under `house.of.pancakes`) holds its recipe's key. Its charges are the recipe's nutrition, so eating it feeds
 what its ingredients would. A trader prices it as the Dish record scaled to the recipe's worth (`PancakesSystem.Price`). Its tooltip shows the
 recipe's name from the save's book and its worth. A recipe cooked for the first time enters the book.
+
+## Welcome stand
+
+An owned Welcome Stand's panel has a Serving Menu button. Its window (`Kitchen/WelcomeWindow.cs`) sets the save's one Serving Menu
+(`Kitchen/ServingMenu.cs`, saved with the recipe book):
+
+- Top: the opening hours (open all day until changed; hours that pass midnight wrap round).
+- Left: every ingredient with how many the stand's base holds, an On/Off switch to approve it for cooking, and a button to show only those in
+  the base. The names drag onto the grid.
+- Centre: the grid as on the stove, but a right click on an empty cell marks it X (kept empty by the search). Check Recipes lists the best X
+  recipes of the approved ingredients (Check Recipes, above), filled cells fixed and X cells left out.
+- Right: the found recipes with their service quality; a click loads one into the grid, its switch puts it on the menu.
+- Bottom: the menu's dishes (at most 6), each with its ingredients in three rows and a Take off button.
 
 ## Value
 

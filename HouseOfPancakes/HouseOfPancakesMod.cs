@@ -53,6 +53,7 @@ public sealed class HouseOfPancakesMod : IMod, IModDataPhase
         context.AddJobType(Cooks.Type, Cooks.Name);
         context.AddJobOffer(Cooks.Offer);
         context.AddUi(new StoveWindow(() => _latest, context.Enqueue, () => context.Tick));
+        context.AddUi(new WelcomeWindow(() => _latest, context.Enqueue, () => context.Tick));
         context.AddUi(new DishTooltip(() => _latest));
         context.AddDebugCommand("House of Pancakes: sample recipe names (count)", debug => Samples(debug, catalogue), hasField: true);
         context.AddDebugCommand("House of Pancakes: list ingredients", _ => Told(context, Ingredients(catalogue)));

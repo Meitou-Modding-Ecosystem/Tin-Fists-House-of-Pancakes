@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
 using HouseOfPancakes.Cooking;
+using HouseOfPancakes.Kitchen;
+using HouseOfPancakes.Records;
 using HouseOfPancakes.Recipes;
 using Meitou.Modding;
 using Meitou.Simulation;
@@ -38,9 +40,14 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
     bool _dirty;
 
     /// <summary>
-    /// The save format's version: 1 the recipe book and the stoves.
+    /// What each Welcome stand's base holds of every ingredient, by stand site id (counted each slow step).
     /// </summary>
-    const byte Version = 1;
+    ImmutableDictionary<string, ImmutableDictionary<string, int>> _stock = ImmutableDictionary<string, ImmutableDictionary<string, int>>.Empty;
+
+    /// <summary>
+    /// The save format's version: 1 the recipe book and the stoves, 2 adds the Serving Menu.
+    /// </summary>
+    const byte Version = 2;
 
     /// <summary>
     /// The recipe key each stove (by site id) is set to.
@@ -51,6 +58,11 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
     /// The ingredients of the loaded data.
     /// </summary>
     public IngredientCatalogue Catalogue { get; } = catalogue;
+
+    /// <summary>
+    /// The Serving Menu.
+    /// </summary>
+    public ServingMenu Menu { get; } = new();
 
     /// <summary>
     /// The save's recipe book.
@@ -98,8 +110,7 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
 
         CookJobs.Step(world);
         _bars.Show(world, CookJobs.Bars(world));
-        if (!_dirty) return;
-
+        _stock = StandStock(world);
         _dirty = false;
         Publish();
     }
@@ -140,6 +151,14 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
             case SetStoveRecipeCommand stove:
                 SetStove(stove.Site, stove.Key);
                 return true;
+            case ApproveIngredientCommand approve:
+                Menu.Approve(approve.Ingredient, approve.On);
+                return true;
+            case OfferDishCommand offer:
+                return Offer(offer.Key, offer.On);
+            case OpeningHoursCommand hours:
+                Menu.SetHours(hours.OpensAt, hours.ClosesAt);
+                return true;
             default:
                 return false;
         }
@@ -152,6 +171,16 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
     {
         var grid = RecipeGrid.FromKey(key);
         return grid.IsEmpty ? null : Book.See(grid, Catalogue, Seed);
+    }
+
+    /// <summary>
+    /// Puts a recipe on the menu (keeping it in the book) or takes it off.
+    /// </summary>
+    bool Offer(string key, bool on)
+    {
+        if (!on) return Menu.Offer(RecipeGrid.FromKey(key).Key, false);
+
+        return See(key) is { } entry && Menu.Offer(entry.Key, true);
     }
 
     /// <summary>
@@ -174,7 +203,32 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
     void Publish() => View = new KitchenView(
         Seed,
         [.. Book.Entries.Select(e => new RecipeView(e.Key, e.Shown, e.Favourite, e.LastOrdered))],
-        _stoves.ToImmutableDictionary(StringComparer.Ordinal));
+        _stoves.ToImmutableDictionary(StringComparer.Ordinal))
+    {
+        Menu = Menu.View(),
+        Stock = _stock,
+    };
+
+    /// <summary>
+    /// The ingredients the windows list for cooking: the Serving Menu's approved ones, or every one until some are approved.
+    /// </summary>
+    public IEnumerable<Ingredient> Approved()
+    {
+        var approved = View.Menu.Approved;
+        return approved.Count == 0 ? Catalogue.All : Catalogue.All.Where(i => approved.Contains(i.Id));
+    }
+
+    /// <summary>
+    /// What each Welcome stand's base holds of every ingredient.
+    /// </summary>
+    ImmutableDictionary<string, ImmutableDictionary<string, int>> StandStock(World world)
+    {
+        var stock = ImmutableDictionary.CreateBuilder<string, ImmutableDictionary<string, int>>(StringComparer.Ordinal);
+        foreach (var stand in world.Buildings.All.Where(s => s.Record == Ids.WelcomeStand && s.Complete && !s.Destroyed))
+            stock[stand.Id] = Base.Holdings(world, stand, Catalogue);
+
+        return stock.ToImmutable();
+    }
 
     #region Save
 
@@ -184,6 +238,7 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
         using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true);
         writer.Write(Version);
         Book.Write(writer);
+        Menu.Write(writer);
         writer.Write(_stoves.Count);
         foreach (var (site, key) in _stoves.OrderBy(s => s.Key, StringComparer.Ordinal))
         {
@@ -200,6 +255,8 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
         if (version > Version) throw new InvalidDataException($"Save version {version} is newer than this mod ({Version}).");
 
         Book.Read(reader);
+        if (version >= 2) Menu.Read(reader);
+
         _stoves.Clear();
         int stoves = reader.ReadInt32();
         for (int i = 0; i < stoves; i++) _stoves[reader.ReadString()] = reader.ReadString();
@@ -215,6 +272,7 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
 
         hasher.Add(_stoves.Count);
         hasher.Add(CookJobs.Busy);
+        Menu.Hash(ref hasher);
     }
 
     #endregion
@@ -225,6 +283,17 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
 /// </summary>
 public sealed record KitchenView(ulong Seed, ImmutableArray<RecipeView> Recipes, ImmutableDictionary<string, string> Stoves)
 {
+    /// <summary>
+    /// The Serving Menu.
+    /// </summary>
+    public MenuView Menu { get; init; } = MenuView.Empty;
+
+    /// <summary>
+    /// What each Welcome stand's base holds of every ingredient, by stand site id.
+    /// </summary>
+    public ImmutableDictionary<string, ImmutableDictionary<string, int>> Stock { get; init; } =
+        ImmutableDictionary<string, ImmutableDictionary<string, int>>.Empty;
+
     /// <summary>
     /// The view before the first tick.
     /// </summary>
