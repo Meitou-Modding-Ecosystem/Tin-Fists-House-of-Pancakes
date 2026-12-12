@@ -25,6 +25,11 @@ public sealed class ServingMenu
     public const int FewestGuests = 2, MostGuests = 6;
 
     /// <summary>
+    /// The groups a day a new save sends (a group every 6 hours when open all day), and the most the stand can be set to.
+    /// </summary>
+    public const int DefaultGroupsPerDay = 4, MostGroupsPerDay = 12;
+
+    /// <summary>
     /// The approved ingredients' ids.
     /// </summary>
     readonly SortedSet<string> _approved = new(StringComparer.Ordinal);
@@ -48,6 +53,21 @@ public sealed class ServingMenu
     /// The largest group of guests the restaurant lets in (<see cref="FewestGuests"/> to <see cref="MostGuests"/>).
     /// </summary>
     public int LargestGroup { get; private set; } = MostGuests;
+
+    /// <summary>
+    /// The guest groups sent each day, spread evenly over the open hours (0 for none).
+    /// </summary>
+    public int GroupsPerDay { get; private set; } = DefaultGroupsPerDay;
+
+    /// <summary>
+    /// The hours a day the restaurant is open.
+    /// </summary>
+    public int OpenHours => OpensAt == ClosesAt % DayHours ? DayHours : (ClosesAt - OpensAt + DayHours) % DayHours;
+
+    /// <summary>
+    /// The game hours between two groups: the open hours shared evenly among the day's groups; infinite with none.
+    /// </summary>
+    public double HoursBetweenGroups => GroupsPerDay > 0 ? (double)OpenHours / GroupsPerDay : double.PositiveInfinity;
 
     /// <summary>
     /// The approved ingredients' ids.
@@ -96,6 +116,11 @@ public sealed class ServingMenu
     public void SetLargestGroup(int guests) => LargestGroup = Math.Clamp(guests, FewestGuests, MostGuests);
 
     /// <summary>
+    /// Sets the groups sent each day, kept within 0 to <see cref="MostGroupsPerDay"/>.
+    /// </summary>
+    public void SetGroupsPerDay(int groups) => GroupsPerDay = Math.Clamp(groups, 0, MostGroupsPerDay);
+
+    /// <summary>
     /// Whether the restaurant is open at a time of day (hours from midnight); hours that pass midnight wrap round.
     /// </summary>
     public bool IsOpen(double hourOfDay)
@@ -110,7 +135,11 @@ public sealed class ServingMenu
     /// The menu as the windows read it.
     /// </summary>
     public MenuView View() =>
-        new(ImmutableSortedSet.CreateRange(StringComparer.Ordinal, _approved), [.. _dishes], OpensAt, ClosesAt) { LargestGroup = LargestGroup };
+        new(ImmutableSortedSet.CreateRange(StringComparer.Ordinal, _approved), [.. _dishes], OpensAt, ClosesAt)
+        {
+            LargestGroup = LargestGroup,
+            GroupsPerDay = GroupsPerDay,
+        };
 
     #region Save
 
@@ -128,12 +157,14 @@ public sealed class ServingMenu
         writer.Write((byte)OpensAt);
         writer.Write((byte)ClosesAt);
         writer.Write((byte)LargestGroup);
+        writer.Write((byte)GroupsPerDay);
     }
 
     /// <summary>
-    /// Reads a menu written by <see cref="Write"/>; one from before the group limit (<paramref name="group"/> false) lets in the largest groups.
+    /// Reads a menu written by <see cref="Write"/>; one from before the group limit (<paramref name="group"/> false) lets in the largest groups,
+    /// and one from before groups a day (<paramref name="perDay"/> false) sends <see cref="DefaultGroupsPerDay"/>.
     /// </summary>
-    public void Read(BinaryReader reader, bool group = true)
+    public void Read(BinaryReader reader, bool group = true, bool perDay = true)
     {
         _approved.Clear();
         int approved = reader.ReadInt32();
@@ -145,6 +176,7 @@ public sealed class ServingMenu
 
         SetHours(reader.ReadByte(), reader.ReadByte());
         SetLargestGroup(group ? reader.ReadByte() : MostGuests);
+        SetGroupsPerDay(perDay ? reader.ReadByte() : DefaultGroupsPerDay);
     }
 
     /// <summary>
@@ -157,6 +189,7 @@ public sealed class ServingMenu
         hasher.Add(OpensAt);
         hasher.Add(ClosesAt);
         hasher.Add(LargestGroup);
+        hasher.Add(GroupsPerDay);
     }
 
     #endregion
@@ -171,6 +204,11 @@ public sealed record MenuView(ImmutableSortedSet<string> Approved, ImmutableArra
     /// The largest group of guests let in.
     /// </summary>
     public int LargestGroup { get; init; } = ServingMenu.MostGuests;
+
+    /// <summary>
+    /// The guest groups sent each day.
+    /// </summary>
+    public int GroupsPerDay { get; init; } = ServingMenu.DefaultGroupsPerDay;
 
     /// <summary>
     /// The menu of a new save: nothing approved, no dishes, open all day.
@@ -197,3 +235,8 @@ public sealed record OpeningHoursCommand(int OpensAt, int ClosesAt) : SimCommand
 /// Sets the largest group of guests the restaurant lets in.
 /// </summary>
 public sealed record LargestGroupCommand(int Guests) : SimCommand;
+
+/// <summary>
+/// Sets the guest groups sent each day.
+/// </summary>
+public sealed record GroupsPerDayCommand(int Groups) : SimCommand;

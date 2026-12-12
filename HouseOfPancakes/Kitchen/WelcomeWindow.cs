@@ -167,7 +167,7 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     }
 
     /// <summary>
-    /// An hours or group button (argument: "open+1", "open-1", "close+1", "close-1", "group+1" or "group-1").
+    /// An hours or group button (argument: "open+1", "open-1", "close+1", "close-1", "group+1", "group-1", "day+1" or "day-1").
     /// </summary>
     void Hours(UiActionContext context)
     {
@@ -178,6 +178,12 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
         if (context.Argument.StartsWith("group", StringComparison.Ordinal))
         {
             Send(new LargestGroupCommand(menu.LargestGroup + step) { Tick = 0 });
+            return;
+        }
+
+        if (context.Argument.StartsWith("day", StringComparison.Ordinal))
+        {
+            Send(new GroupsPerDayCommand(menu.GroupsPerDay + step) { Tick = 0 });
             return;
         }
 
@@ -241,25 +247,35 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     }
 
     /// <summary>
-    /// The opening hours and the largest group with their buttons, beside the title.
+    /// The opening hours, the largest group and the groups a day with their buttons, beside the title.
     /// </summary>
     void HoursRow(UiNode window, MenuView menu)
     {
         float left = 320;
         bool allDay = menu.OpensAt == menu.ClosesAt % ServingMenu.DayHours;
         string text = allDay ? "Open all day" : $"Open {menu.OpensAt}:00 to {menu.ClosesAt}:00";
-        window.Children.Add(_parts.Text(text, _parts.Styles.Text, left, Margin, 170));
-        left += 170;
+        window.Children.Add(_parts.Text(text, _parts.Styles.Text, left, Margin, 150));
+        left += 150;
         foreach (var (caption, argument) in new[] { ("Opens -", "open-1"), ("Opens +", "open+1"), ("Closes -", "close-1"), ("Closes +", "close+1") })
         {
-            window.Children.Add(_parts.Press(caption, _keys.Hours, argument, left, Margin, 80));
-            left += 80 + Gap;
+            window.Children.Add(_parts.Press(caption, _keys.Hours, argument, left, Margin, 60));
+            left += 60 + Gap;
         }
 
-        window.Children.Add(_parts.Text($"Groups up to {menu.LargestGroup}", _parts.Styles.Text, left + Gap, Margin, 130));
-        left += 130 + 2 * Gap;
-        window.Children.Add(_parts.Press("-", _keys.Hours, "group-1", left, Margin, 36));
-        window.Children.Add(_parts.Press("+", _keys.Hours, "group+1", left + 36 + Gap, Margin, 36));
+        left = Stepper(window, $"{menu.LargestGroup} per group", "group", left, 90);
+        Stepper(window, $"{menu.GroupsPerDay} groups a day", "day", left, 110);
+    }
+
+    /// <summary>
+    /// A number's text and its - and + buttons (arguments "<paramref name="argument"/>-1" and "+1"); where the next control starts.
+    /// </summary>
+    float Stepper(UiNode window, string text, string argument, float left, float width)
+    {
+        window.Children.Add(_parts.Text(text, _parts.Styles.Text, left, Margin, width));
+        left += width + Gap;
+        window.Children.Add(_parts.Press("-", _keys.Hours, argument + "-1", left, Margin, 30));
+        window.Children.Add(_parts.Press("+", _keys.Hours, argument + "+1", left + 30 + Gap, Margin, 30));
+        return left + 2 * (30 + Gap);
     }
 
     /// <summary>

@@ -157,12 +157,12 @@ public sealed class Dining(PopulationData? data, RngPurpose purpose, Stewards st
     /// </summary>
     void Schedule(World world, ServingMenu menu, PancakesSettings settings)
     {
-        if (settings.HoursBetweenGroups <= 0 || _parties.Count >= settings.MostGroups) return;
+        if (menu.GroupsPerDay <= 0 || _parties.Count >= settings.MostGroups) return;
         if (world.GameHours < NextGroupAt || world.GameHours < PausedUntil) return;
         if (menu.Dishes.Count == 0 || !menu.IsOpen(world.GameHours % ServingMenu.DayHours) || OpenStand(world) is not { } stand) return;
         if (data is null || Arrivals.Pick(world, data, Serial, purpose) is not { } kind) return;
 
-        NextGroupAt = world.GameHours + settings.HoursBetweenGroups;
+        NextGroupAt = world.GameHours + menu.HoursBetweenGroups;
         Send(world, menu, stand, kind);
     }
 

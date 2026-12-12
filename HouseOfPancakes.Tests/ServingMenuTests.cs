@@ -50,6 +50,7 @@ public sealed class ServingMenuTests
             new OfferDishCommand(toast.Key, true) { Tick = 1 },
             new OpeningHoursCommand(8, 20) { Tick = 1 },
             new LargestGroupCommand(4) { Tick = 1 },
+            new GroupsPerDayCommand(7) { Tick = 1 },
         ]);
 
         var saved = new MemoryStream();
@@ -62,7 +63,7 @@ public sealed class ServingMenuTests
         Assert.Equal([Kitchen.Bread], menu.Approved);
         Assert.Equal([toast.Key], menu.Dishes);
         Assert.Equal((8, 20), (menu.OpensAt, menu.ClosesAt));
-        Assert.Equal(4, menu.LargestGroup);
+        Assert.Equal((4, 7), (menu.LargestGroup, menu.GroupsPerDay));
         Assert.NotNull(loaded.View.Find(toast.Key));
     }
 
@@ -116,6 +117,60 @@ public sealed class ServingMenuTests
 
         Assert.Equal((8, 20, ServingMenu.MostGuests), (loaded.View.Menu.OpensAt, loaded.View.Menu.ClosesAt, loaded.View.Menu.LargestGroup));
         Assert.Empty(loaded.Guests.Parties);
+    }
+
+    [Theory]
+    [InlineData(0, 24, 4, 6)]
+    [InlineData(8, 16, 4, 2)]
+    [InlineData(20, 4, 2, 4)]
+    public void The_days_groups_spread_evenly_over_the_open_hours(int opens, int closes, int groups, double hours)
+    {
+        var menu = new ServingMenu();
+        menu.SetHours(opens, closes);
+        menu.SetGroupsPerDay(groups);
+
+        Assert.Equal(hours, menu.HoursBetweenGroups);
+    }
+
+    [Fact]
+    public void Groups_a_day_stay_between_none_and_twelve_and_none_sends_nobody()
+    {
+        var menu = new ServingMenu();
+        Assert.Equal(ServingMenu.DefaultGroupsPerDay, menu.GroupsPerDay);
+
+        menu.SetGroupsPerDay(20);
+        Assert.Equal(ServingMenu.MostGroupsPerDay, menu.GroupsPerDay);
+        menu.SetGroupsPerDay(-1);
+        Assert.Equal(0, menu.GroupsPerDay);
+        Assert.True(double.IsPositiveInfinity(menu.HoursBetweenGroups));
+    }
+
+    [Fact]
+    public void A_save_from_before_groups_a_day_sends_the_default()
+    {
+        var saved = new MemoryStream();
+        using (var writer = new BinaryWriter(saved, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            writer.Write((byte)3);
+            new RecipeBook().Write(writer);
+            writer.Write(0);
+            writer.Write(0);
+            writer.Write((byte)0);
+            writer.Write((byte)24);
+            writer.Write((byte)3);
+            writer.Write(0);
+            writer.Write(0.0);
+            writer.Write(0.0);
+            writer.Write(0);
+            writer.Write(0);
+            writer.Write(0);
+        }
+
+        saved.Position = 0;
+        var loaded = new PancakesSystem(Kitchen.Catalogue);
+        loaded.Read(saved);
+
+        Assert.Equal((3, ServingMenu.DefaultGroupsPerDay), (loaded.View.Menu.LargestGroup, loaded.View.Menu.GroupsPerDay));
     }
 
     static World NewWorld() => new(new WorldSettings(), new OpenGroundWalkability((_, _) => 0));

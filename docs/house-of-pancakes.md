@@ -117,7 +117,8 @@ recipe's name from the save's book and its worth. A recipe cooked for the first 
 An owned Welcome Stand's panel has a Serving Menu button. Its window (`Kitchen/WelcomeWindow.cs`) sets the save's one Serving Menu
 (`Kitchen/ServingMenu.cs`, saved with the recipe book):
 
-- Top: the opening hours (open all day until changed; hours that pass midnight wrap round) and the largest group let in (2 to 6, at first 6).
+- Top: the opening hours (open all day until changed; hours that pass midnight wrap round), the largest group let in (2 to 6, at first 6) and
+  the groups a day (0 to 12, at first 4).
 - Left: every ingredient with how many the stand's base holds, an On/Off switch to approve it for cooking, and a button to show only those in
   the base. The names drag onto the grid.
 - Centre: the grid as on the stove, but a right click on an empty cell marks it X (kept empty by the search). Check Recipes lists the best X
@@ -137,7 +138,8 @@ Guest groups (`Guests/Dining.cs`) are the kinds Bathhouse sends: drifters, trade
 player. Until the reputation milestone every kind may come.
 
 - A group sets out when the restaurant is open, the menu holds a dish, a Welcome stand has a dining table within 100 m, no pause is on, fewer
-  than *Most guest groups at once* (setting, 2) are out, and *Hours between guests* (setting, 6) have passed since the last.
+  than *Most guest groups at once* (setting, 2) are out, and the open hours shared by the stand's groups a day have passed since the last
+  (4 a day open all day: one every 6 hours).
 - Its size is rolled from 2 up to the menu's largest group and the stand's largest table. It spawns 80 to 150 m away as a held platoon and walks
   to the stand, where its people wait side by side 4 m in front of it.
 - The group arrives when the first of it reaches the stand. The steward seats it (below); waiting more than 1 hour first lowers its tip.

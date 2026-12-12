@@ -83,8 +83,8 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
     readonly List<string> _sends = [];
 
     /// <summary>
-    /// The save format's version: 1 the recipe book and the stoves, 2 adds the Serving Menu, 3 its largest group and the guests, 4 the guests'
-    /// orders and meals.
+    /// The save format's version: 1 the recipe book and the stoves, 2 adds the Serving Menu, 3 its largest group and the guests, 4 its groups a
+    /// day and the guests' orders and meals.
     /// </summary>
     const byte Version = 4;
 
@@ -266,6 +266,9 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
             case LargestGroupCommand group:
                 Menu.SetLargestGroup(group.Guests);
                 return true;
+            case GroupsPerDayCommand perDay:
+                Menu.SetGroupsPerDay(perDay.Groups);
+                return true;
             case SendGuestsCommand send:
                 _sends.Add(send.Kind);
                 return false;
@@ -369,7 +372,7 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
         if (version > Version) throw new InvalidDataException($"Save version {version} is newer than this mod ({Version}).");
 
         Book.Read(reader);
-        if (version >= 2) Menu.Read(reader, group: version >= 3);
+        if (version >= 2) Menu.Read(reader, group: version >= 3, perDay: version >= 4);
 
         _stoves.Clear();
         int stoves = reader.ReadInt32();

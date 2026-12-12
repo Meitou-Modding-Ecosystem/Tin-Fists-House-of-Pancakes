@@ -142,12 +142,12 @@ sealed class DiningRig
     /// <summary>
     /// The guests' step, with no groups sent for.
     /// </summary>
-    public void Step() => Dining.Step(World, Menu, new PancakesSettings { HoursBetweenGroups = 0 });
+    public void Step() => Dining.Step(World, Menu, new PancakesSettings());
 
     /// <summary>
     /// The servers' step.
     /// </summary>
-    public void StepServers() => Servers.Step(World, Menu, new PancakesSettings { HoursBetweenGroups = 0 });
+    public void StepServers() => Servers.Step(World, Menu, new PancakesSettings());
 
     /// <summary>
     /// A person standing at a point, given a permanent job at a site and running its row; its slot.
