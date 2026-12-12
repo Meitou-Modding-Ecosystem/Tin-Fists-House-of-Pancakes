@@ -1,5 +1,4 @@
 using HouseOfPancakes.Records;
-using Meitou.Content;
 using Meitou.Data;
 using Meitou.Data.Fcs;
 
@@ -11,11 +10,6 @@ namespace HouseOfPancakes.Tests;
 /// </summary>
 public sealed class RecordTests
 {
-    /// <summary>
-    /// The base game with the mod's records applied, loaded once for the class.
-    /// </summary>
-    static readonly Lazy<GameDatabase?> LoadedGame = new(Load);
-
     [Fact]
     public void Every_link_names_a_record_the_game_has()
     {
@@ -92,19 +86,5 @@ public sealed class RecordTests
     /// <summary>
     /// The loaded game, or a skip without an install.
     /// </summary>
-    static GameDatabase Game()
-    {
-        Assert.SkipWhen(LoadedGame.Value is null, "No game install (KENSHI_PATH).");
-        return LoadedGame.Value!;
-    }
-
-    /// <summary>
-    /// Loads the base game and applies the mod's records as its .mod file; null without an install.
-    /// </summary>
-    static GameDatabase? Load()
-    {
-        if (GameInstall.Locate() is not { } install) return null;
-
-        return GameDatabase.Load(LoadOrder.BaseGame(install), game => game.Apply(PancakesData.File(game), Ids.FileName));
-    }
+    static GameDatabase Game() => Installed.Game();
 }
