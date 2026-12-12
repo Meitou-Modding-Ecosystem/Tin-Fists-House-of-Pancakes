@@ -88,4 +88,29 @@ static class RecordKit
     /// A merged link as a file's.
     /// </summary>
     static FcsReference Link(GameReference link) => new(link.TargetStringId, link.Values.Value0, link.Values.Value1, link.Values.Value2);
+
+    /// <summary>
+    /// A piece copied from the building the structure import made from its own model (docs/structures.md, <paramref name="look"/>) when the data
+    /// has it, keeping <paramref name="standIn"/>'s build cost; else copied from the stand-in (tests and tools that read the game without the
+    /// deployed mod).
+    /// </summary>
+    public static FcsRecord OnOwnLook(GameDatabase game, string look, GameRecord standIn, string id, string name, params string[] skip)
+    {
+        var model = game.Find(look) is { Type: FcsRecordType.Building } own ? own : standIn;
+        var record = Copy(model, id, name, skip);
+        if (model != standIn) KeepCost(standIn, record);
+
+        return record;
+    }
+
+    /// <summary>
+    /// A piece on its own model keeps its stand-in's build cost (its <c>construction</c> goods and Building Materials) and build speed, so only
+    /// its look changes.
+    /// </summary>
+    static void KeepCost(GameRecord standIn, FcsRecord record)
+    {
+        CopyLinks(standIn, record, "construction");
+        record.Ints["build materials"] = standIn.Ints.GetValueOrDefault("build materials");
+        record.Floats["build speed mult"] = standIn.Floats.GetValueOrDefault("build speed mult", 1);
+    }
 }

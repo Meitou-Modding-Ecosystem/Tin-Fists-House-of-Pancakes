@@ -43,6 +43,11 @@ public static class Ids
     public const string StoveLook = "900100-" + FileName;
 
     /// <summary>
+    /// The 2 seat dining table's own model: the building imported from <c>Structures/dining-table-2.glb</c> (block 2: building 900200).
+    /// </summary>
+    public const string Table2Look = "900200-" + FileName;
+
+    /// <summary>
     /// The dining tables guests sit at: a 2 top, a 4 top and a 6 top (<c>BUILDING</c>).
     /// </summary>
     public const string Table2 = "13-" + FileName, Table4 = "14-" + FileName, Table6 = "15-" + FileName;
