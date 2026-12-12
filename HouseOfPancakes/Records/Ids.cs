@@ -32,6 +32,22 @@ public static class Ids
     public const string WelcomeStand = "12-" + FileName;
 
     /// <summary>
+    /// The dining tables guests sit at: a 2 top, a 4 top and a 6 top (<c>BUILDING</c>).
+    /// </summary>
+    public const string Table2 = "13-" + FileName, Table4 = "14-" + FileName, Table6 = "15-" + FileName;
+
+    /// <summary>
+    /// The guest goal's <c>AI_TASK</c>: a guest walks to the Welcome stand, waits to be seated and sits at its table. Listed in every race's and
+    /// the player faction's <c>AI Goals</c>.
+    /// </summary>
+    public const string GuestGoal = "90-" + FileName;
+
+    /// <summary>
+    /// The guest goal's task type, also the row its walks and sitting run on (README "Numbers").
+    /// </summary>
+    public const int GuestGoalType = 5303;
+
+    /// <summary>
     /// Research: Culinary Arts unlocks the stove and serving table; Mixology, after it, unlocks serving drinks (<c>RESEARCH</c>).
     /// </summary>
     public const string CulinaryResearch = "80-" + FileName, MixologyResearch = "81-" + FileName;

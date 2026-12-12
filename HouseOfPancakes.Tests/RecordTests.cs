@@ -55,6 +55,9 @@ public sealed class RecordTests
     [InlineData(Ids.Stove)]
     [InlineData(Ids.ServingTable)]
     [InlineData(Ids.WelcomeStand)]
+    [InlineData(Ids.Table2)]
+    [InlineData(Ids.Table4)]
+    [InlineData(Ids.Table6)]
     public void The_pieces_are_in_the_restaurant_build_menu(string id)
     {
         var piece = Game().Find(id)!;
@@ -71,7 +74,8 @@ public sealed class RecordTests
         Assert.Equal(1, research.Ints["level"]);
         Assert.Equal(5, research.Ints["time"]);
         Assert.Equal([("16855-nodes_otto1.mod", 3)], research.GetReferences("cost").Select(l => (l.TargetStringId, l.Values.Value0)));
-        Assert.Equal([Ids.Stove, Ids.ServingTable, Ids.WelcomeStand], research.GetReferences("enable buildings").Select(l => l.TargetStringId));
+        string[] pieces = [Ids.Stove, Ids.ServingTable, Ids.WelcomeStand, Ids.Table2, Ids.Table4, Ids.Table6];
+        Assert.Equal(pieces, research.GetReferences("enable buildings").Select(l => l.TargetStringId));
     }
 
     [Fact]
@@ -82,6 +86,46 @@ public sealed class RecordTests
         Assert.Equal(4, research.Ints["time"]);
         Assert.Equal([("16855-nodes_otto1.mod", 3)], research.GetReferences("cost").Select(l => (l.TargetStringId, l.Values.Value0)));
         Assert.Equal([Ids.CulinaryResearch], research.GetReferences("requirements").Select(l => l.TargetStringId));
+    }
+
+    [Theory]
+    [InlineData(Ids.Table2, 2)]
+    [InlineData(Ids.Table4, 4)]
+    [InlineData(Ids.Table6, 6)]
+    public void The_dining_tables_seat_two_four_and_six_and_hold_nothing(string id, int seats)
+    {
+        var table = Game().Find(id)!;
+
+        Assert.False(table.Bools["has inventory"]);
+        Assert.Empty(table.GetReferences("functionality"));
+        Assert.Equal(seats, Guests.Seating.SeatsOf(id));
+    }
+
+    [Fact]
+    public void Every_race_and_the_player_faction_list_the_guest_goal()
+    {
+        var game = Game();
+        var goal = game.Find(Ids.GuestGoal)!;
+        var owners = game.OfType(FcsRecordType.Race).Append(game.Find("204-gamedata.base")!);
+
+        Assert.Equal(Ids.GuestGoalType, goal.Ints["enum"]);
+        Assert.All(owners, owner => Assert.Contains(Ids.GuestGoal, owner.GetReferences("AI Goals").Select(l => l.TargetStringId)));
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(6)]
+    public void Each_guest_template_comes_exactly_as_large_as_its_size(int size)
+    {
+        var game = Game();
+
+        for (int kind = 0; kind < Guests.GuestKinds.All.Count; kind++)
+        {
+            var template = game.Find(GuestRecords.Template(kind, size))!;
+            Assert.True(template.Bools["dont multiply"]);
+            Assert.Equal(size - 1, Assert.Single(template.GetReferences("squad")).Values.Value0);
+            Assert.Single(template.GetReferences("leader"));
+        }
     }
 
     /// <summary>

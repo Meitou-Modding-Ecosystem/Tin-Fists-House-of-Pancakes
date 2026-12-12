@@ -5,7 +5,7 @@ namespace HouseOfPancakes.Kitchen;
 
 /// <summary>
 /// The Serving Menu the Welcome stand sets (docs/house-of-pancakes.md "Welcome stand"): the ingredients approved for cooking, the dishes guests
-/// order from (at most <see cref="MaxDishes"/>) and the opening hours. Saved with the recipe book.
+/// order from (at most <see cref="MaxDishes"/>), the opening hours and the largest guest group let in. Saved with the recipe book.
 /// </summary>
 public sealed class ServingMenu
 {
@@ -18,6 +18,11 @@ public sealed class ServingMenu
     /// A day's hours.
     /// </summary>
     public const int DayHours = 24;
+
+    /// <summary>
+    /// The smallest and largest guest group (the tables seat 2 to 6).
+    /// </summary>
+    public const int FewestGuests = 2, MostGuests = 6;
 
     /// <summary>
     /// The approved ingredients' ids.
@@ -38,6 +43,11 @@ public sealed class ServingMenu
     /// The hour of the day it closes (1 to 24); opening and closing at the same hour, or 0 to 24, is open all day.
     /// </summary>
     public int ClosesAt { get; private set; } = DayHours;
+
+    /// <summary>
+    /// The largest group of guests the restaurant lets in (<see cref="FewestGuests"/> to <see cref="MostGuests"/>).
+    /// </summary>
+    public int LargestGroup { get; private set; } = MostGuests;
 
     /// <summary>
     /// The approved ingredients' ids.
@@ -81,6 +91,11 @@ public sealed class ServingMenu
     }
 
     /// <summary>
+    /// Sets the largest group let in, kept within <see cref="FewestGuests"/> to <see cref="MostGuests"/>.
+    /// </summary>
+    public void SetLargestGroup(int guests) => LargestGroup = Math.Clamp(guests, FewestGuests, MostGuests);
+
+    /// <summary>
     /// Whether the restaurant is open at a time of day (hours from midnight); hours that pass midnight wrap round.
     /// </summary>
     public bool IsOpen(double hourOfDay)
@@ -94,7 +109,8 @@ public sealed class ServingMenu
     /// <summary>
     /// The menu as the windows read it.
     /// </summary>
-    public MenuView View() => new(ImmutableSortedSet.CreateRange(StringComparer.Ordinal, _approved), [.. _dishes], OpensAt, ClosesAt);
+    public MenuView View() =>
+        new(ImmutableSortedSet.CreateRange(StringComparer.Ordinal, _approved), [.. _dishes], OpensAt, ClosesAt) { LargestGroup = LargestGroup };
 
     #region Save
 
@@ -111,12 +127,13 @@ public sealed class ServingMenu
 
         writer.Write((byte)OpensAt);
         writer.Write((byte)ClosesAt);
+        writer.Write((byte)LargestGroup);
     }
 
     /// <summary>
-    /// Reads a menu written by <see cref="Write"/>.
+    /// Reads a menu written by <see cref="Write"/>; one from before the group limit (<paramref name="group"/> false) lets in the largest groups.
     /// </summary>
-    public void Read(BinaryReader reader)
+    public void Read(BinaryReader reader, bool group = true)
     {
         _approved.Clear();
         int approved = reader.ReadInt32();
@@ -127,6 +144,7 @@ public sealed class ServingMenu
         for (int i = 0; i < dishes; i++) _dishes.Add(reader.ReadString());
 
         SetHours(reader.ReadByte(), reader.ReadByte());
+        SetLargestGroup(group ? reader.ReadByte() : MostGuests);
     }
 
     /// <summary>
@@ -138,6 +156,7 @@ public sealed class ServingMenu
         hasher.Add(_dishes.Count);
         hasher.Add(OpensAt);
         hasher.Add(ClosesAt);
+        hasher.Add(LargestGroup);
     }
 
     #endregion
@@ -148,6 +167,11 @@ public sealed class ServingMenu
 /// </summary>
 public sealed record MenuView(ImmutableSortedSet<string> Approved, ImmutableArray<string> Dishes, int OpensAt, int ClosesAt)
 {
+    /// <summary>
+    /// The largest group of guests let in.
+    /// </summary>
+    public int LargestGroup { get; init; } = ServingMenu.MostGuests;
+
     /// <summary>
     /// The menu of a new save: nothing approved, no dishes, open all day.
     /// </summary>
@@ -168,3 +192,8 @@ public sealed record OfferDishCommand(string Key, bool On) : SimCommand;
 /// Sets the restaurant's opening hours.
 /// </summary>
 public sealed record OpeningHoursCommand(int OpensAt, int ClosesAt) : SimCommand;
+
+/// <summary>
+/// Sets the largest group of guests the restaurant lets in.
+/// </summary>
+public sealed record LargestGroupCommand(int Guests) : SimCommand;

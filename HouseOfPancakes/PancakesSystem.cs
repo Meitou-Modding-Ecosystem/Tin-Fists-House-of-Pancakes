@@ -1,11 +1,13 @@
 using System.Collections.Immutable;
 using HouseOfPancakes.Cooking;
+using HouseOfPancakes.Guests;
 using HouseOfPancakes.Kitchen;
 using HouseOfPancakes.Records;
 using HouseOfPancakes.Recipes;
 using Meitou.Modding;
 using Meitou.Simulation;
 using Meitou.Simulation.Ai;
+using Meitou.Simulation.Population;
 using Meitou.Simulation.Trading;
 
 namespace HouseOfPancakes;
@@ -13,10 +15,11 @@ namespace HouseOfPancakes;
 /// <summary>
 /// The mod's world state (docs/house-of-pancakes.md): the save's recipe book and the recipe each stove is set to. Changes come in as commands
 /// from the windows, so every one lands between ticks and is saved with the world; the windows read the <see cref="View"/> published after each.
-/// It runs the Cook job and prices dishes by their recipe. <paramref name="dishBase"/> is the Dish record's own trade value, which a dish's price
-/// is scaled from (0: prices left alone).
+/// It runs the Cook and Seat Guests jobs and the guests, and prices dishes by their recipe. <paramref name="dishBase"/> is the Dish record's own
+/// trade value, which a dish's price is scaled from (0: prices left alone); <paramref name="data"/> the world's population data guests are sent
+/// from (null: no guests come, as in tests of the kitchen alone).
 /// </summary>
-public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase = 0)
+public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase = 0, PopulationData? data = null, RngPurpose purpose = default)
     : ITickSystem, IModSaveData, IStateHashed, IChooserOwner, ITradePriceFilter
 {
     /// <summary>
@@ -28,6 +31,16 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
     /// The Cook job's errands, made on first use (they plan through this system).
     /// </summary>
     Cooks? _cooks;
+
+    /// <summary>
+    /// The Seat Guests job.
+    /// </summary>
+    readonly Stewards _stewards = new();
+
+    /// <summary>
+    /// The guests, made on first use (they are seated by the stewards).
+    /// </summary>
+    Dining? _dining;
 
     /// <summary>
     /// The work bars shown over cooks.
@@ -45,9 +58,24 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
     ImmutableDictionary<string, ImmutableDictionary<string, int>> _stock = ImmutableDictionary<string, ImmutableDictionary<string, int>>.Empty;
 
     /// <summary>
-    /// The save format's version: 1 the recipe book and the stoves, 2 adds the Serving Menu.
+    /// What each guest waits for, by character (made each slow step).
     /// </summary>
-    const byte Version = 2;
+    ImmutableDictionary<CharacterId, GuestWait> _waits = ImmutableDictionary<CharacterId, GuestWait>.Empty;
+
+    /// <summary>
+    /// The bars of each stand and dining table, by site id (made each slow step).
+    /// </summary>
+    ImmutableDictionary<string, ImmutableArray<DiningRow>> _rows = ImmutableDictionary<string, ImmutableArray<DiningRow>>.Empty;
+
+    /// <summary>
+    /// The guest kinds the debug row asked for, sent at the next slow step.
+    /// </summary>
+    readonly List<string> _sends = [];
+
+    /// <summary>
+    /// The save format's version: 1 the recipe book and the stoves, 2 adds the Serving Menu, 3 its largest group and the guests.
+    /// </summary>
+    const byte Version = 3;
 
     /// <summary>
     /// The recipe key each stove (by site id) is set to.
@@ -85,6 +113,16 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
     public Cooks CookJobs => _cooks ??= new Cooks(new CookPlan(this));
 
     /// <summary>
+    /// The Seat Guests job.
+    /// </summary>
+    public Stewards StewardJobs => _stewards;
+
+    /// <summary>
+    /// The guests.
+    /// </summary>
+    public Dining Guests => _dining ??= new Dining(data, purpose, _stewards);
+
+    /// <summary>
     /// The recipe key a stove is set to, or null.
     /// </summary>
     public string? StoveRecipe(string site) => _stoves.GetValueOrDefault(site);
@@ -101,7 +139,12 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
     }
 
     /// <inheritdoc />
-    public void Register(ChooserRegistry chooser) => chooser.Jobs(Cooks.Type, CookJobs);
+    public void Register(ChooserRegistry chooser)
+    {
+        chooser.Jobs(Cooks.Type, CookJobs);
+        chooser.Jobs(Stewards.Type, _stewards);
+        chooser.Goal(Dining.Row, Guests);
+    }
 
     /// <inheritdoc />
     public void SlowWorld(World world)
@@ -110,9 +153,30 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
 
         CookJobs.Step(world);
         _bars.Show(world, CookJobs.Bars(world));
+        _stewards.Step(world);
+        SendQueued(world);
+        Guests.Step(world, Menu, PancakesSettings.Current);
+        _waits = Guests.Waits(world);
+        _rows = Guests.Rows(world);
         _stock = StandStock(world);
         _dirty = false;
         Publish();
+    }
+
+    /// <summary>
+    /// Sends the groups the debug row asked for.
+    /// </summary>
+    void SendQueued(World world)
+    {
+        foreach (string key in _sends)
+        {
+            var kind = GuestKinds.All.First(k => k.Key == key);
+            if (Guests.SendNow(world, Menu, kind)) continue;
+
+            world.Post($"No {kind.Name} could be sent. A Welcome stand needs a dining table near it.");
+        }
+
+        _sends.Clear();
     }
 
     /// <summary>
@@ -159,6 +223,12 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
             case OpeningHoursCommand hours:
                 Menu.SetHours(hours.OpensAt, hours.ClosesAt);
                 return true;
+            case LargestGroupCommand group:
+                Menu.SetLargestGroup(group.Guests);
+                return true;
+            case SendGuestsCommand send:
+                _sends.Add(send.Kind);
+                return false;
             default:
                 return false;
         }
@@ -207,6 +277,8 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
     {
         Menu = Menu.View(),
         Stock = _stock,
+        Waits = _waits,
+        Rows = _rows,
     };
 
     /// <summary>
@@ -245,6 +317,8 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
             writer.Write(site);
             writer.Write(key);
         }
+
+        Guests.Write(writer);
     }
 
     /// <inheritdoc />
@@ -255,11 +329,13 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
         if (version > Version) throw new InvalidDataException($"Save version {version} is newer than this mod ({Version}).");
 
         Book.Read(reader);
-        if (version >= 2) Menu.Read(reader);
+        if (version >= 2) Menu.Read(reader, group: version >= 3);
 
         _stoves.Clear();
         int stoves = reader.ReadInt32();
         for (int i = 0; i < stoves; i++) _stoves[reader.ReadString()] = reader.ReadString();
+
+        if (version >= 3) Guests.Read(reader);
 
         Publish();
     }
@@ -272,7 +348,9 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
 
         hasher.Add(_stoves.Count);
         hasher.Add(CookJobs.Busy);
+        hasher.Add(_stewards.OnDuty);
         Menu.Hash(ref hasher);
+        Guests.Hash(ref hasher);
     }
 
     #endregion
@@ -293,6 +371,16 @@ public sealed record KitchenView(ulong Seed, ImmutableArray<RecipeView> Recipes,
     /// </summary>
     public ImmutableDictionary<string, ImmutableDictionary<string, int>> Stock { get; init; } =
         ImmutableDictionary<string, ImmutableDictionary<string, int>>.Empty;
+
+    /// <summary>
+    /// What each guest waits for, by character.
+    /// </summary>
+    public ImmutableDictionary<CharacterId, GuestWait> Waits { get; init; } = ImmutableDictionary<CharacterId, GuestWait>.Empty;
+
+    /// <summary>
+    /// The bars of each Welcome stand and dining table, by site id.
+    /// </summary>
+    public ImmutableDictionary<string, ImmutableArray<DiningRow>> Rows { get; init; } = ImmutableDictionary<string, ImmutableArray<DiningRow>>.Empty;
 
     /// <summary>
     /// The view before the first tick.
@@ -329,3 +417,8 @@ public sealed record FavouriteRecipeCommand(string Key, bool On) : SimCommand;
 /// Sets the recipe a stove (by site id) cooks; an empty grid's key clears it.
 /// </summary>
 public sealed record SetStoveRecipeCommand(string Site, string Key) : SimCommand;
+
+/// <summary>
+/// Sends a group of a guest kind to the restaurant now (the debug row).
+/// </summary>
+public sealed record SendGuestsCommand(string Kind) : SimCommand;

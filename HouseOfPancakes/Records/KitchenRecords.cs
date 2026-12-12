@@ -81,7 +81,8 @@ static class KitchenRecords
         var model = RecordKit.Model(game, FcsRecordType.Building, CookingStove, "Cooking Stove");
         var record = RecordKit.Copy(model, Ids.Stove, "Restaurant Stove", "functionality", "upgrades to", "produces");
         SetNoHauling(record, StoveWidth, StoveHeight);
-        Menu(record, "A stove for cooking to order. Press Cooking grid to set the dish its cook makes, and give someone the Cook job here.");
+        RecordKit.Listed(record,
+            "A stove for cooking to order. Press Cooking grid to set the dish its cook makes, and give someone the Cook job here.");
         return record;
     }
 
@@ -96,7 +97,7 @@ static class KitchenRecords
         RecordKit.Links(record, "functionality", (ResourceStorage, 0, 0));
         RecordKit.Links(record, "limit inventory", (Ids.Dish, 0, 100));
         SetGrid(record, TableWidth, TableHeight);
-        Menu(record, "Cooks set finished dishes down here and servers carry them to the tables. Holds dishes only.");
+        RecordKit.Listed(record, "Cooks set finished dishes down here and servers carry them to the tables. Holds dishes only.");
         return record;
     }
 
@@ -108,7 +109,7 @@ static class KitchenRecords
         var model = RecordKit.Model(game, FcsRecordType.Building, ShopCounter, "Shop Counter");
         var record = RecordKit.Copy(model, Ids.WelcomeStand, "Welcome Stand", "functionality", "upgrades to", "produces", "limit inventory");
         record.Bools["has inventory"] = false;
-        Menu(record, "Guests wait here to be seated. Press Serving Menu to choose the ingredients, the dishes and the opening hours.");
+        RecordKit.Listed(record, "Guests wait here to be seated. Press Serving Menu to choose the ingredients, the dishes and the opening hours.");
         return record;
     }
 
@@ -132,15 +133,5 @@ static class KitchenRecords
     {
         record.Ints["storage size width"] = width;
         record.Ints["storage size height"] = height;
-    }
-
-    /// <summary>
-    /// Lists the piece in the restaurant build menu with its text, building a player outpost where it stands.
-    /// </summary>
-    static void Menu(FcsRecord record, string text)
-    {
-        record.Strings["building category"] = RecordKit.BuildCategory;
-        record.Strings["Description"] = text;
-        record.Bools["creates player town"] = true;
     }
 }
