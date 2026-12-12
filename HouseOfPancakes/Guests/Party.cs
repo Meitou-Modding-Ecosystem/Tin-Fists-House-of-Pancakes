@@ -111,6 +111,25 @@ public sealed class Guest
     public required int Place { get; init; }
 
     /// <summary>
+    /// The game chair it sits on at its table (<see cref="Chairs"/>); null for none: it sits on the floor at <see cref="Spot"/>.
+    /// </summary>
+    public string? Chair { get; set; }
+
+    /// <summary>
+    /// The table's floor seat it sits at without a chair; its <see cref="Place"/> until it is seated.
+    /// </summary>
+    public int Spot
+    {
+        get => _spot < 0 ? Place : _spot;
+        set => _spot = value;
+    }
+
+    /// <summary>
+    /// The floor seat it was given; -1 for none.
+    /// </summary>
+    int _spot = -1;
+
+    /// <summary>
     /// Where its visit stands.
     /// </summary>
     public GuestPhase Phase { get; set; }

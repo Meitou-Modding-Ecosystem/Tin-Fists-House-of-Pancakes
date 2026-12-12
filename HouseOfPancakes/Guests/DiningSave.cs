@@ -3,14 +3,15 @@ using Meitou.Simulation;
 namespace HouseOfPancakes.Guests;
 
 /// <summary>
-/// The guests in a save: the pacing, then each group and each guest. Format 1 (save 3) held who sat where; 2 (save 4) adds the orders.
+/// The guests in a save: the pacing, then each group and each guest. Format 1 (save 3) held who sat where; 2 (save 4) adds the orders; 3 (save 5)
+/// the chair or floor seat each guest sits on.
 /// </summary>
 public static class DiningSave
 {
     /// <summary>
     /// The newest format.
     /// </summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     /// <summary>
     /// Writes the guests.
@@ -86,10 +87,12 @@ public static class DiningSave
         writer.Write(guest.ServedAt);
         writer.Write(guest.Fresh);
         writer.Write(guest.EatenAt);
+        writer.Write(guest.Chair ?? "");
+        writer.Write(guest.Spot);
     }
 
     /// <summary>
-    /// Reads one guest; one from format 1 has not ordered.
+    /// Reads one guest; one from format 1 has not ordered, one from format 2 sits on the floor at its place.
     /// </summary>
     static Guest ReadGuest(BinaryReader reader, int version)
     {
@@ -104,6 +107,11 @@ public static class DiningSave
         guest.ServedAt = reader.ReadDouble();
         guest.Fresh = reader.ReadBoolean();
         guest.EatenAt = reader.ReadInt64();
+        if (version < 3) return guest;
+
+        string chair = reader.ReadString();
+        guest.Chair = chair.Length > 0 ? chair : null;
+        guest.Spot = reader.ReadInt32();
         return guest;
     }
 }
