@@ -96,7 +96,12 @@ public static class Base
     /// <summary>
     /// Where a worker stands to use a piece: in front of it.
     /// </summary>
-    public static Vector3 FrontOf(BuildSite site) => site.Position + Vector3.Transform(new Vector3(0, 0, Front), site.Rotation);
+    public static Vector3 FrontOf(BuildSite site) => FrontOf(site, Front);
+
+    /// <summary>
+    /// The point <paramref name="front"/> in front of a piece's centre (local +Z).
+    /// </summary>
+    public static Vector3 FrontOf(BuildSite site, float front) => site.Position + Vector3.Transform(new Vector3(0, 0, front), site.Rotation);
 
     /// <summary>
     /// The distance between two points on the ground.

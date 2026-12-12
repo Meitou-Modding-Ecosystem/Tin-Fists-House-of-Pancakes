@@ -91,12 +91,17 @@ public sealed class CookPlan(PancakesSystem kitchen)
     /// <summary>
     /// Puts the carried ingredients the recipe still lacks into the stove.
     /// </summary>
-    static Leg Stock(BuildSite stove, RecipeGrid grid) => new(Base.FrontOf(stove), Handling, (w, s) => Load(w, s, stove, grid));
+    static Leg Stock(BuildSite stove, RecipeGrid grid) => new(AtStove(stove), Handling, (w, s) => Load(w, s, stove, grid));
 
     /// <summary>
     /// Cooks the recipe at the stove for the flat cooking time.
     /// </summary>
-    Leg Cook(BuildSite stove, RecipeGrid grid) => new(Base.FrontOf(stove), DishValue.CookHours, (w, s) => Cooked(w, s, stove, grid), Cooking);
+    Leg Cook(BuildSite stove, RecipeGrid grid) => new(AtStove(stove), DishValue.CookHours, (w, s) => Cooked(w, s, stove, grid), Cooking);
+
+    /// <summary>
+    /// Where the cook stands at the stove: its middle use node, at the front.
+    /// </summary>
+    static Vector3 AtStove(BuildSite stove) => Base.FrontOf(stove, KitchenRecords.StoveFront);
 
     #endregion
 

@@ -168,6 +168,28 @@ public sealed class RecordTests
         Assert.Equal(Targets(game.Find(standIn)!, "parts"), Targets(game.Find(piece)!, "parts"));
     }
 
+    [Fact]
+    public void The_stove_on_its_own_model_is_worked_from_three_use_nodes_along_its_front()
+    {
+        Assert.SkipWhen(GameInstall.Locate() is null, "No game install (KENSHI_PATH).");
+        var game = GameDatabase.Load(LoadOrder.BaseGame(GameInstall.Locate()!), WithLooks);
+
+        var nodes = game.Find(Ids.Stove)!.Instances.Values.Where(i => i.Target == RecordKit.UseNode).ToList();
+
+        Assert.Equal(3, nodes.Count);
+        Assert.All(nodes, n => Assert.Equal(KitchenRecords.StoveFront, n.Position.Z));
+        Assert.Equal([-6f, 0f, 6f], nodes.Select(n => n.Position.X).Order());
+        var node = game.Find(RecordKit.UseNode)!;
+        Assert.True(node.GetBool("is node"));
+        Assert.Equal(4, node.GetInt("node type"));
+    }
+
+    [Fact]
+    public void The_stove_on_its_stand_ins_look_has_no_use_nodes_of_ours()
+    {
+        Assert.DoesNotContain(Game().Find(Ids.Stove)!.Instances.Values, i => i.Target == RecordKit.UseNode);
+    }
+
     /// <summary>
     /// The game's Table (the 4 seat table's stand-in, which has no model of its own yet), standing in for the imported models.
     /// </summary>

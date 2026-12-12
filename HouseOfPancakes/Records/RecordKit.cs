@@ -1,3 +1,4 @@
+using System.Numerics;
 using Meitou.Data;
 using Meitou.Data.Fcs;
 
@@ -56,6 +57,26 @@ static class RecordKit
         }
 
         return record;
+    }
+
+    /// <summary>
+    /// The game's use node (<c>n-use node</c>, node type 4): an instance of it on a building is a spot its workers and users stand at.
+    /// </summary>
+    public const string UseNode = "1183-gamedata.base";
+
+    /// <summary>
+    /// Gives a building use nodes in a row <paramref name="front"/> in front of its centre (local +Z) at each local X of <paramref name="across"/>,
+    /// facing it. With two or more the engine walks its operators, haulers and users to the one nearest them instead of the nearest side of its
+    /// footprint (engine docs/game/buildings-production.md "Work distance").
+    /// </summary>
+    public static void UseNodes(FcsRecord record, float front, params float[] across)
+    {
+        var facing = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -MathF.PI / 2);
+        for (int k = 0; k < across.Length; k++)
+        {
+            var node = new FcsInstance { Id = $"use-{k}", Target = UseNode, Position = new Vector3(across[k], 0, front), Rotation = facing };
+            record.Instances.Add(node);
+        }
     }
 
     /// <summary>
