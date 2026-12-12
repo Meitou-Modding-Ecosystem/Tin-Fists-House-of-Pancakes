@@ -98,7 +98,6 @@ public sealed class RecordTests
         var table = Game().Find(id)!;
 
         Assert.False(table.Bools["has inventory"]);
-        Assert.Empty(table.GetReferences("functionality"));
         Assert.Equal(seats, Guests.Seating.SeatsOf(id));
     }
 
@@ -130,8 +129,21 @@ public sealed class RecordTests
     }
 
     [Theory]
+    [InlineData(Ids.Table2)]
+    [InlineData(Ids.Table4)]
+    [InlineData(Ids.Table6)]
+    public void A_dining_table_is_a_game_table_so_stools_face_it(string table)
+    {
+        var record = Game().Find(table)!;
+
+        Assert.Equal([DiningRecords.TableFunction], Targets(record, "functionality"));
+        Assert.Equal(16, Game().Find(DiningRecords.TableFunction)!.Ints["function"]);
+    }
+
+    [Theory]
     [InlineData(Ids.WelcomeStand, Ids.WelcomeStandLook, "3469-otto.mod")]
     [InlineData(Ids.Stove, Ids.StoveLook, "1944-gamedata.base")]
+    [InlineData(Ids.Table2, Ids.Table2Look, "3471-otto.mod")]
     public void A_piece_takes_its_own_model_at_its_stand_ins_cost_when_the_model_is_deployed(string piece, string look, string standIn)
     {
         Assert.SkipWhen(GameInstall.Locate() is null, "No game install (KENSHI_PATH).");
@@ -148,6 +160,7 @@ public sealed class RecordTests
     [Theory]
     [InlineData(Ids.WelcomeStand, "3469-otto.mod")]
     [InlineData(Ids.Stove, "1944-gamedata.base")]
+    [InlineData(Ids.Table2, "3471-otto.mod")]
     public void Without_its_own_model_a_piece_looks_like_its_stand_in(string piece, string standIn)
     {
         var game = Game();
@@ -156,9 +169,9 @@ public sealed class RecordTests
     }
 
     /// <summary>
-    /// The game's Small Table, standing in for the imported models.
+    /// The game's Table (the 4 seat table's stand-in, which has no model of its own yet), standing in for the imported models.
     /// </summary>
-    const string OwnModel = "3471-otto.mod";
+    const string OwnModel = "3472-otto.mod";
 
     /// <summary>
     /// Adds stand-ins for the model buildings the structure import merges into the deployed mod (copies of the Small Table), then the mod's
@@ -169,6 +182,7 @@ public sealed class RecordTests
         var looks = new FcsFile { Author = "test", Description = "The imported models." };
         looks.Records.Add(RecordKit.Copy(game.Find(OwnModel)!, Ids.WelcomeStandLook, "Welcome Stand model"));
         looks.Records.Add(RecordKit.Copy(game.Find(OwnModel)!, Ids.StoveLook, "Restaurant Stove model"));
+        looks.Records.Add(RecordKit.Copy(game.Find(OwnModel)!, Ids.Table2Look, "Dining Table (2 seats) model"));
         for (int k = 0; k < looks.Records.Count; k++) looks.Records[k].Id = k + 1;
 
         looks.NextId = looks.Records.Count + 1;

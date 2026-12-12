@@ -65,14 +65,14 @@ these ids.
 | Restaurant Stove | `10-HouseOfPancakes.mod` | its own model, the Cooking Stove's (`1944-gamedata.base`) cost | an 8x8 store no hauler fills (`itemtype limit` BUILDING): only its cook puts ingredients in |
 | Serving Table | `11-HouseOfPancakes.mod` | Small Table (`3471-otto.mod`) | an 8x8 store for dishes only |
 | Welcome Stand | `12-HouseOfPancakes.mod` | its own model (a menu board), the Shop Counter's (`3469-otto.mod`) cost | no storage; its window sets the Serving Menu |
-| Dining Table (2, 4, 6 seats) | `13-`, `14-`, `15-HouseOfPancakes.mod` | Small Table (`3471-otto.mod`), Table (`3472-otto.mod`), Round table (`900-gamedata.base`) | no storage; guests sit round it |
+| Dining Table (2, 4, 6 seats) | `13-`, `14-`, `15-HouseOfPancakes.mod` | 2: its own model, Small Table's (`3471-otto.mod`) cost; Table (`3472-otto.mod`), Round table (`900-gamedata.base`) | the game's `table` function (`14498-gamedata.base`), no storage; guests sit round it |
 | Dining at the restaurant | `90-HouseOfPancakes.mod` | new `AI_TASK`, task type 5303, urgent | the guest goal, added to every race's and the player faction's `AI Goals` |
 | Restaurant guests | `1002-` to `1306-HouseOfPancakes.mod` | each guest kind's squad template | `1000 + 100 x kind + size`: the leader plus size - 1 of its first member, `dont multiply` |
 
 The pieces sit in the RESTAURANT build menu and found a player outpost where they stand, once Culinary Arts is done.
 
-Own models (`Structures/`, docs/structures.md): `restaurant-stove.glb` (block 1, building `900100-`) and `welcome-stand.glb` (block 0,
-`900000-`), imported into the deployed mod and unlocked by nothing on their own. A piece copies its model's building, keeping its stand-in's
+Own models (`Structures/`, docs/structures.md): `welcome-stand.glb` (block 0, building `900000-`), `restaurant-stove.glb` (block 1,
+`900100-`) and `dining-table-2.glb` (block 2, `900200-`, turned 90 degrees so its place mats face front and back), imported into the deployed mod and unlocked by nothing on their own. A piece copies its model's building, keeping its stand-in's
 `construction` and `build materials`; where the data has no model (tests, tools reading the game alone) it copies the stand-in's look.
 
 ## Research
@@ -132,7 +132,8 @@ An owned Welcome Stand's panel has a Serving Menu button. Its window (`Kitchen/W
 
 ## Dining tables
 
-A table seats 2, 4 or 6 (`Guests/Seating.cs`). Its seats go evenly round it from its front, each 4 units past its edge as the game's footprint
+A table seats 2, 4 or 6 (`Guests/Seating.cs`). It works as the game's tables (function 16, BF_TABLE), so a Stool, Old Stool, Sitting Box or
+Sitting Pillow near it turns its sitter towards it (engine docs/game/ai-tasks.md "Seat facing"). Its seats go evenly round it from its front, each 4 units past its edge as the game's footprint
 measures it (10 units from its centre where there is no measure), the sitter facing the table. A group sits at one table: among the player's
 tables within 100 m of the stand that no group holds and that seat it, the one with the fewest seats, then the nearest.
 
