@@ -203,7 +203,10 @@ A guest pays its dish's worth x (1 + (the recipe's service quality + the service
 | Seated more than 1 hour after reaching the stand | -20 |
 | Fresh | +20 |
 
-Decorations are Bathhouse's (every piece of its build menu whose text starts "Decoration:"), counted by record id when it loads.
+Decorations (`Guests/Decorations.cs`) are Bathhouse's (every piece of its build menu whose text starts "Decoration:"), counted by record id when
+it loads, and every building unlocked by a research project named "Interior Decorating Items and Houseplants" (any case) in the loaded data:
+Universal Wasteland Expansion's 70 potted houseplants. The list is read when the mod loads, so nothing counts without UWE. Bathhouse counts
+the same research's unlocks.
 
 ## Value
 

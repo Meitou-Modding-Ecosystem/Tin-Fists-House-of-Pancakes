@@ -21,9 +21,11 @@ namespace HouseOfPancakes.Guests;
 /// the steward at a table that fits them, ordering from the menu once a server stands at the table, eating what the server brings and paying when
 /// the server brings the bill. A group unserved <see cref="GiveUp"/> hours after it arrived leaves, after which no group comes for
 /// <see cref="PauseHours"/>. The guest goal walks and sits them. <paramref name="data"/> is null in tests that never send for guests;
-/// <paramref name="kitchen"/> names and prices the dishes (null: no names, nothing paid).
+/// <paramref name="kitchen"/> names and prices the dishes (null: no names, nothing paid); <paramref name="decorations"/> are the pieces
+/// that raise the bills (null: <see cref="Decorations.Default"/>).
 /// </summary>
-public sealed class Dining(PopulationData? data, RngPurpose purpose, Stewards stewards, DiningKitchen? kitchen = null) : IModGoal
+public sealed class Dining(
+    PopulationData? data, RngPurpose purpose, Stewards stewards, DiningKitchen? kitchen = null, Decorations? decorations = null) : IModGoal
 {
     #region State
 
@@ -672,10 +674,10 @@ public sealed class Dining(PopulationData? data, RngPurpose purpose, Stewards st
     long Charge(World world, Party party, BuildSite table)
     {
         long paid = 0;
-        int decorations = Bills.DecorationsNear(world, table);
+        int near = (decorations ?? Decorations.Default).Near(world, table);
         foreach (var guest in Members(party).Where(g => g.Phase is GuestPhase.Eating or GuestPhase.Eaten && g.Order is not null))
         {
-            paid += BillOf(guest, party, decorations);
+            paid += BillOf(guest, party, near);
             Done(world, guest);
         }
 

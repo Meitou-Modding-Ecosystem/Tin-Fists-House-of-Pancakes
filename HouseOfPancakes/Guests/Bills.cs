@@ -1,6 +1,3 @@
-using HouseOfPancakes.Cooking;
-using Meitou.Simulation;
-using Meitou.Simulation.Construction;
 
 namespace HouseOfPancakes.Guests;
 
@@ -46,16 +43,6 @@ public static class Bills
     public const int PerDecoration = 2, MostFromDecorations = 10;
 
     /// <summary>
-    /// The decorations that count, by record id: Bathhouse's (when it loads, by id only), which are every piece in its build menu whose text
-    /// starts "Decoration:".
-    /// </summary>
-    public static readonly IReadOnlySet<string> Decorations = new HashSet<string>(StringComparer.Ordinal)
-    {
-        "57-Bathhouse.mod", "60-Bathhouse.mod", "61-Bathhouse.mod", "62-Bathhouse.mod", "63-Bathhouse.mod", "64-Bathhouse.mod", "65-Bathhouse.mod",
-        "100-Bathhouse.mod", "101-Bathhouse.mod", "102-Bathhouse.mod", "103-Bathhouse.mod",
-    };
-
-    /// <summary>
     /// What one guest's visit adds to and takes from its dish's quality, in percent.
     /// </summary>
     public readonly record struct Service(double ServeHours, bool Fresh, int Decorations, bool WaitedLong)
@@ -82,11 +69,4 @@ public static class Bills
     /// What a slow dish takes off, in percent.
     /// </summary>
     public static int SlowPercent(double hours) => hours > VerySlow ? VerySlowPenalty : hours > Slow ? SlowPenalty : 0;
-
-    /// <summary>
-    /// The finished decorations within 100 m of a table.
-    /// </summary>
-    public static int DecorationsNear(World world, BuildSite table) =>
-        world.Buildings.All.Count(s => Decorations.Contains(s.Record) && s.Complete && !s.Destroyed
-            && Base.Flat(s.Position, table.Position) <= Seating.Reach);
 }
