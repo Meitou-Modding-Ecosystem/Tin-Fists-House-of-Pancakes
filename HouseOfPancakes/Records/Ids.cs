@@ -32,6 +32,17 @@ public static class Ids
     public const string WelcomeStand = "12-" + FileName;
 
     /// <summary>
+    /// The Welcome stand's own model, a freestanding menu board: the building the structure import makes from
+    /// <c>Structures/welcome-stand.glb</c> (block 0 in <c>Structures/ids.json</c>: building 900000), present only in the deployed mod.
+    /// </summary>
+    public const string WelcomeStandLook = "900000-" + FileName;
+
+    /// <summary>
+    /// The Restaurant Stove's own model: the building imported from <c>Structures/restaurant-stove.glb</c> (block 1: building 900100).
+    /// </summary>
+    public const string StoveLook = "900100-" + FileName;
+
+    /// <summary>
     /// The dining tables guests sit at: a 2 top, a 4 top and a 6 top (<c>BUILDING</c>).
     /// </summary>
     public const string Table2 = "13-" + FileName, Table4 = "14-" + FileName, Table6 = "15-" + FileName;

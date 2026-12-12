@@ -74,12 +74,13 @@ static class KitchenRecords
     }
 
     /// <summary>
-    /// The stove: the Cooking Stove's look, a store no hauler fills (only its cook puts ingredients in), in the restaurant build menu.
+    /// The stove: its own model when the deployed data has it, else the Cooking Stove's look, at the Cooking Stove's build cost; a store no hauler
+    /// fills (only its cook puts ingredients in), in the restaurant build menu.
     /// </summary>
     static FcsRecord Stove(GameDatabase game)
     {
-        var model = RecordKit.Model(game, FcsRecordType.Building, CookingStove, "Cooking Stove");
-        var record = RecordKit.Copy(model, Ids.Stove, "Restaurant Stove", "functionality", "upgrades to", "produces");
+        var standIn = RecordKit.Model(game, FcsRecordType.Building, CookingStove, "Cooking Stove");
+        var record = OnOwnLook(game, Ids.StoveLook, standIn, Ids.Stove, "Restaurant Stove", "functionality", "upgrades to", "produces");
         SetNoHauling(record, StoveWidth, StoveHeight);
         RecordKit.Listed(record,
             "A stove for cooking to order. Press Cooking grid to set the dish its cook makes, and give someone the Cook job here.");
@@ -102,15 +103,42 @@ static class KitchenRecords
     }
 
     /// <summary>
-    /// The Welcome stand: the Shop Counter's look with no storage; its window sets the Serving Menu.
+    /// The Welcome stand: its own menu board model when the deployed data has it (docs/structures.md), else the Shop Counter's look, at the Shop
+    /// Counter's build cost and with no storage; its window sets the Serving Menu.
     /// </summary>
     static FcsRecord WelcomeStand(GameDatabase game)
     {
-        var model = RecordKit.Model(game, FcsRecordType.Building, ShopCounter, "Shop Counter");
-        var record = RecordKit.Copy(model, Ids.WelcomeStand, "Welcome Stand", "functionality", "upgrades to", "produces", "limit inventory");
+        var standIn = RecordKit.Model(game, FcsRecordType.Building, ShopCounter, "Shop Counter");
+        var record = OnOwnLook(game, Ids.WelcomeStandLook, standIn, Ids.WelcomeStand, "Welcome Stand",
+            "functionality", "upgrades to", "produces", "limit inventory");
         record.Bools["has inventory"] = false;
         RecordKit.Listed(record, "Guests wait here to be seated. Press Serving Menu to choose the ingredients, the dishes and the opening hours.");
         return record;
+    }
+
+    /// <summary>
+    /// A piece copied from the building the structure import made from its own model (docs/structures.md, <paramref name="look"/>) when the data
+    /// has it, keeping <paramref name="standIn"/>'s build cost; else copied from the stand-in (tests and tools that read the game without the
+    /// deployed mod).
+    /// </summary>
+    static FcsRecord OnOwnLook(GameDatabase game, string look, GameRecord standIn, string id, string name, params string[] skip)
+    {
+        var model = game.Find(look) is { Type: FcsRecordType.Building } own ? own : standIn;
+        var record = RecordKit.Copy(model, id, name, skip);
+        if (model != standIn) KeepCost(standIn, record);
+
+        return record;
+    }
+
+    /// <summary>
+    /// A piece on its own model keeps its stand-in's build cost (its <c>construction</c> goods and Building Materials) and build speed, so only
+    /// its look changes.
+    /// </summary>
+    static void KeepCost(GameRecord standIn, FcsRecord record)
+    {
+        RecordKit.CopyLinks(standIn, record, "construction");
+        record.Ints["build materials"] = standIn.Ints.GetValueOrDefault("build materials");
+        record.Floats["build speed mult"] = standIn.Floats.GetValueOrDefault("build speed mult", 1);
     }
 
     /// <summary>
