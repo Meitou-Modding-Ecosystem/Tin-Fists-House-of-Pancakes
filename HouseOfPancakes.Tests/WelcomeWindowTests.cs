@@ -42,6 +42,51 @@ public sealed class WelcomeWindowTests
     }
 
     [Fact]
+    public void The_window_widens_on_a_large_screen_and_stays_centred()
+    {
+        var rig = new Rig();
+        rig.Open();
+
+        var close = rig.Arrange(1920, 1080).Single(c => c.Caption == "Close");
+
+        Assert.Equal((1920 + 1560) / 2 - 14, close.Bounds.X + close.Bounds.Width, 1);
+    }
+
+    [Fact]
+    public void Found_recipes_sit_at_their_bars_left_and_a_cut_name_keeps_its_whole_in_the_tooltip()
+    {
+        var rig = new Rig();
+        rig.Kitchen.Inputs(NewWorld(), [new ApproveIngredientCommand(Kitchen.Bread, true) { Tick = 1 }]);
+        rig.Open();
+        rig.Host.Dispatch(rig.Arrange().Single(c => c.Caption.StartsWith("Check Recipes", StringComparison.Ordinal)));
+        var keys = rig.Window.Found.Select(f => f.Grid.Key).ToHashSet();
+
+        var bars = rig.Arrange().Where(c => keys.Contains(c.Argument) && c.Caption is not ("Add" or "Menu")).ToList();
+
+        Assert.NotEmpty(bars);
+        Assert.All(bars, bar =>
+        {
+            string whole = bar.Properties[UiTooltips.Text];
+            Assert.Equal("Left VCenter", bar.Properties["TextAlign"]);
+            Assert.EndsWith("%)", whole, StringComparison.Ordinal);
+            Assert.True(bar.Caption == whole || whole.StartsWith(bar.Caption[..^3], StringComparison.Ordinal), $"{bar.Caption} / {whole}");
+        });
+    }
+
+    [Fact]
+    public void A_name_too_long_for_its_bar_is_cut_with_three_dots()
+    {
+        string name = "Honeyed Meat and Bread Tower of the Hub (+12%)";
+
+        string shown = UiParts.Fit(null, name, 180);
+
+        Assert.EndsWith("...", shown, StringComparison.Ordinal);
+        Assert.StartsWith(shown[..^3], name, StringComparison.Ordinal);
+        Assert.True(shown.Length * 9 <= 180, shown);
+        Assert.Equal("Short (+1%)", UiParts.Fit(null, "Short (+1%)", 180));
+    }
+
+    [Fact]
     public void An_ingredient_switch_queues_its_approval()
     {
         var rig = new Rig();
@@ -119,11 +164,11 @@ public sealed class WelcomeWindowTests
         public void Open() => Actions(Ids.WelcomeStand, owned: true).Single().Press();
 
         /// <summary>
-        /// The host's controls on the small screen.
+        /// The host's controls on a screen of <paramref name="width"/> by <paramref name="height"/>, the small one unless given.
         /// </summary>
-        public IReadOnlyList<UiControl> Arrange() =>
-            Host.Arrange(UiMode.Meitou, ScreenWidth, ScreenHeight, new UiBindings(),
-                new Dictionary<string, UiRect> { [UiSlots.Overlay] = new(0, 0, ScreenWidth, ScreenHeight) });
+        public IReadOnlyList<UiControl> Arrange(int width = ScreenWidth, int height = ScreenHeight) =>
+            Host.Arrange(UiMode.Meitou, width, height, new UiBindings(),
+                new Dictionary<string, UiRect> { [UiSlots.Overlay] = new(0, 0, width, height) });
     }
 
     static World NewWorld() => new(new WorldSettings(), new OpenGroundWalkability((_, _) => 0));

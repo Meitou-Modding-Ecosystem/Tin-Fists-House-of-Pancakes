@@ -123,7 +123,8 @@ recipe's name from the save's book and its worth. A recipe cooked for the first 
 ## Welcome stand
 
 An owned Welcome Stand's panel has a Serving Menu button. Its window (`Kitchen/WelcomeWindow.cs`) sets the save's one Serving Menu
-(`Kitchen/ServingMenu.cs`, saved with the recipe book):
+(`Kitchen/ServingMenu.cs`, saved with the recipe book). The window is 1560 by 680 pixels, narrower or shorter where the screen lacks room
+(20 pixels kept from its sides and bottom); the right column takes the width gained or lost.
 
 - Top: the opening hours (open all day until changed; hours that pass midnight wrap round), the largest group let in (2 to 6, at first 6) and
   the groups a day (0 to 12, at first 4).
@@ -131,7 +132,8 @@ An owned Welcome Stand's panel has a Serving Menu button. Its window (`Kitchen/W
   the base. The names drag onto the grid.
 - Centre: the grid as on the stove, but a right click on an empty cell marks it X (kept empty by the search). Check Recipes lists the best X
   recipes of the approved ingredients (Check Recipes, above), filled cells fixed and X cells left out.
-- Right: the found recipes with their service quality; a click loads one into the grid, its switch puts it on the menu.
+- Right: the found recipes with their service quality, each name at its bar's left and cut with three dots where too long (its tooltip shows
+  the whole); a click loads one into the grid, its switch puts it on the menu.
 - Bottom: the menu's dishes (at most 6), each with its ingredients in three rows and a Take off button.
 
 ## Dining tables
