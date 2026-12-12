@@ -8,7 +8,7 @@ namespace HouseOfPancakes.Kitchen;
 /// The mod windows' registered styles.
 /// </summary>
 public sealed record UiStyles(string Window, string Title, string Text, string Hint, string Button, string Chosen, string Cell, string CellChosen,
-    string Box, string ListButton)
+    string Box, string ListButton, string Starch, string Food, string Liquid, string Empty)
 {
     /// <summary>
     /// Registers the styles with an extension.
@@ -26,7 +26,16 @@ public sealed record UiStyles(string Window, string Title, string Text, string H
         registration.RegisterStyle("list-button", ButtonStyle(new Vector4(0.24f, 0.21f, 0.16f, 1)) with
         {
             TextAlign = "Left VCenter", TextPadding = new UiInsets(UiParts.TextInset, 0, UiParts.TextInset, 0),
-        }));
+        }),
+        registration.RegisterStyle("kind-starch", Fill(new Vector4(0.78f, 0.6f, 0.32f, 1))),
+        registration.RegisterStyle("kind-food", Fill(new Vector4(0.45f, 0.62f, 0.3f, 1))),
+        registration.RegisterStyle("kind-liquid", Fill(new Vector4(0.3f, 0.5f, 0.78f, 1))),
+        registration.RegisterStyle("kind-empty", Fill(new Vector4(0.2f, 0.18f, 0.16f, 1))));
+
+    /// <summary>
+    /// A plain fill: the Dish shapes help's cells.
+    /// </summary>
+    static UiStyle Fill(Vector4 colour) => new() { Background = colour };
 
     /// <summary>
     /// A label style.
@@ -76,11 +85,11 @@ public sealed class UiParts
     public void Begin() => _made = 0;
 
     /// <summary>
-    /// A label.
+    /// A label, with <paramref name="tooltip"/> over it when given.
     /// </summary>
-    public UiNode Text(string text, string style, float left, float top, float width) => new(NextId("label"), UiNodeKind.Label)
+    public UiNode Text(string text, string style, float left, float top, float width, string tooltip = "") => new(NextId("label"), UiNodeKind.Label)
     {
-        Placement = new UiPlacement(width, Line, Left: left, Top: top), Style = style, Text = text,
+        Placement = new UiPlacement(width, Line, Left: left, Top: top), Style = style, Text = text, Tooltip = tooltip,
     };
 
     /// <summary>

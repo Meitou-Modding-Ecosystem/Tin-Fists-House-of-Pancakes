@@ -87,6 +87,23 @@ public sealed class WelcomeWindowTests
     }
 
     [Fact]
+    public void Dish_shapes_opens_a_card_for_every_shape_on_screen_and_closes()
+    {
+        var rig = new Rig();
+        rig.Open();
+
+        rig.Host.Dispatch(rig.Arrange().Single(c => c.Caption == "Dish shapes"));
+        var open = rig.Arrange();
+
+        foreach (var example in ShapeGuide.Examples) Assert.Contains(open, c => c.Caption == example.Title);
+        Assert.All(open, c => Assert.True(c.Bounds.X >= 0 && c.Bounds.X + c.Bounds.Width <= ScreenWidth, $"{c.Caption} at {c.Bounds}"));
+        Assert.All(open, c => Assert.True(c.Bounds.Y + c.Bounds.Height <= ScreenHeight, $"{c.Caption} at {c.Bounds}"));
+
+        rig.Host.Dispatch(open.Last(c => c.Caption == "Close"));
+        Assert.DoesNotContain(rig.Arrange(), c => c.Caption == ShapeGuide.Examples[0].Title);
+    }
+
+    [Fact]
     public void An_ingredient_switch_queues_its_approval()
     {
         var rig = new Rig();

@@ -134,6 +134,8 @@ An owned Welcome Stand's panel has a Serving Menu button. Its window (`Kitchen/W
   recipes of the approved ingredients (Check Recipes, above), filled cells fixed and X cells left out.
 - Right: the found recipes with their service quality, each name at its bar's left and cut with three dots where too long (its tooltip shows
   the whole); a click loads one into the grid, its switch puts it on the menu.
+- Dish shapes (beside the found recipes' count) opens a help over the window (`Kitchen/ShapeGuide.cs`): every shape of Names below drawn as a
+  small grid of starch, food and liquid cells, with its rule and the words its dishes are named with.
 - Bottom: the menu's dishes (at most 6), each with its ingredients in three rows and a Take off button.
 
 ## Dining tables
