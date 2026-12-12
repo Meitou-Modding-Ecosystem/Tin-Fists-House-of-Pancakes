@@ -4,7 +4,7 @@ using Meitou.Data.Fcs;
 namespace HouseOfPancakes.Records;
 
 /// <summary>
-/// The guests' records (docs/house-of-pancakes.md "Guests"): the guest goal, listed in the <c>AI Goals</c> of every race and of the player's faction
+/// The guests' records (docs/house-of-pancakes.md "Guests"): the guest goal and the squad meal goal (the player's faction only), listed in the <c>AI Goals</c> of every race and of the player's faction
 /// (the lists the chooser weighs for any character; its desire is the mod's, 0 for everyone but the guests it sends), and one squad template per
 /// guest kind and group size, so a group comes exactly as large as rolled.
 /// </summary>
@@ -39,7 +39,7 @@ public static class GuestRecords
     /// <summary>
     /// The goal, the lists that hold it and every guest template.
     /// </summary>
-    public static IEnumerable<FcsRecord> Build(GameDatabase game) => [Goal(), .. Lists(game), .. Templates(game)];
+    public static IEnumerable<FcsRecord> Build(GameDatabase game) => [Goal(), MealGoal(), .. Lists(game), .. Templates(game)];
 
     /// <summary>
     /// The template of a group of <paramref name="size"/> (clamped to <see cref="FewestMembers"/> .. <see cref="MostMembers"/>) of the guest kind
@@ -62,6 +62,19 @@ public static class GuestRecords
     }
 
     /// <summary>
+    /// The squad meal goal: an urgent task of the mod's own type for the player's characters a dining table's Eat here button sent.
+    /// </summary>
+    static FcsRecord MealGoal()
+    {
+        var record = RecordKit.New(Ids.MealGoal, FcsRecordType.AiTask, "A meal at the restaurant");
+        record.Ints["enum"] = Ids.MealGoalType;
+        record.Ints["classification"] = Urgent;
+        record.Ints["targeting"] = 1;
+        record.Ints["ending"] = 0;
+        return record;
+    }
+
+    /// <summary>
     /// A change of every race and of the player's faction (when the data has it) that adds the goal to its <c>AI Goals</c> (a data file's change:
     /// the record's id with flag 1, as <c>ModDataContext.Edit</c> makes it).
     /// </summary>
@@ -73,7 +86,8 @@ public static class GuestRecords
         foreach (var owner in owners)
         {
             var change = new FcsRecord { StringId = owner.StringId, RecordType = owner.Type, Name = owner.Name, Flags = 1 };
-            RecordKit.Links(change, "AI Goals", (Ids.GuestGoal, 0, Weight));
+            if (owner.StringId == PlayerFaction) RecordKit.Links(change, "AI Goals", (Ids.GuestGoal, 0, Weight), (Ids.MealGoal, 0, Weight));
+            else RecordKit.Links(change, "AI Goals", (Ids.GuestGoal, 0, Weight));
             yield return change;
         }
     }

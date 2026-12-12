@@ -64,6 +64,17 @@ public static class Ids
     public const int GuestGoalType = 5303;
 
     /// <summary>
+    /// The squad meal goal's <c>AI_TASK</c>: the player's characters sent to a dining table sit there and eat. Listed in the player faction's
+    /// <c>AI Goals</c>.
+    /// </summary>
+    public const string MealGoal = "91-" + FileName;
+
+    /// <summary>
+    /// The squad meal goal's task type, also the row its walks and sitting run on (README "Numbers").
+    /// </summary>
+    public const int MealGoalType = 5305;
+
+    /// <summary>
     /// Research: Culinary Arts unlocks the stove and serving table; Mixology, after it, unlocks serving drinks (<c>RESEARCH</c>).
     /// </summary>
     public const string CulinaryResearch = "80-" + FileName, MixologyResearch = "81-" + FileName;

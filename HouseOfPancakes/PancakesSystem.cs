@@ -49,6 +49,11 @@ public sealed class PancakesSystem(
     Servers? _servers;
 
     /// <summary>
+    /// The squad meals, made on first use (they share the guests' tables).
+    /// </summary>
+    Meals? _meals;
+
+    /// <summary>
     /// The work bars shown over cooks.
     /// </summary>
     readonly WorkBars _bars = new();
@@ -85,9 +90,9 @@ public sealed class PancakesSystem(
 
     /// <summary>
     /// The save format's version: 1 the recipe book and the stoves, 2 adds the Serving Menu, 3 its largest group and the guests, 4 its groups a
-    /// day and the guests' orders and meals, 5 the guests' chairs.
+    /// day and the guests' orders and meals, 5 the guests' chairs, 6 the squad meals.
     /// </summary>
-    const byte Version = 5;
+    const byte Version = 6;
 
     /// <summary>
     /// The recipe key each stove (by site id) is set to.
@@ -140,6 +145,11 @@ public sealed class PancakesSystem(
     public Servers ServerJobs => _servers ??= new Servers(() => Guests);
 
     /// <summary>
+    /// The squad meals.
+    /// </summary>
+    public Meals SquadMeals => _meals ??= Guests.Meals = new Meals(Guests, NameOf, purpose);
+
+    /// <summary>
     /// The recipe key a stove is set to, or null.
     /// </summary>
     public string? StoveRecipe(string site) => _stoves.GetValueOrDefault(site);
@@ -151,7 +161,11 @@ public sealed class PancakesSystem(
         bool fresh = Seed != world.Seed;
         Seed = world.Seed;
         bool changed = false;
-        foreach (var command in commands) changed |= Apply(command);
+        foreach (var command in commands)
+        {
+            if (command is SquadMealCommand meal) SquadMeals.Ask(world, meal.Table, meal.Diners);
+            else changed |= Apply(command);
+        }
 
         if (changed || fresh) Publish();
     }
@@ -163,6 +177,7 @@ public sealed class PancakesSystem(
         chooser.Jobs(Stewards.Type, _stewards);
         chooser.Jobs(Servers.Type, ServerJobs);
         chooser.Goal(Dining.Row, Guests);
+        chooser.Goal(Meals.Row, SquadMeals);
     }
 
     /// <inheritdoc />
@@ -176,12 +191,22 @@ public sealed class PancakesSystem(
         SendQueued(world);
         Guests.Step(world, Menu, PancakesSettings.Current);
         ServerJobs.Step(world, Menu, PancakesSettings.Current);
+        SquadMeals.Step(world);
         _waits = Guests.Waits(world);
-        _rows = Guests.Rows(world);
+        _rows = Guests.Rows(world).SetItems(MealRows(world));
         _stock = StandStock(world);
         _dirty = false;
         Publish();
     }
+
+    /// <summary>
+    /// The bars of each dining table a squad meal holds: how many of the player's people eat there.
+    /// </summary>
+    IEnumerable<KeyValuePair<string, ImmutableArray<DiningRow>>> MealRows(World world) =>
+        SquadMeals.Diners
+            .GroupBy(d => d.Table, StringComparer.Ordinal)
+            .Select(g => KeyValuePair.Create(g.Key, ImmutableArray.Create(
+                new DiningRow("Eating here", $"{g.Count()} of yours", "Your people at a meal. An order of yours ends it."))));
 
     /// <summary>
     /// Sends the groups the debug row asked for.
@@ -363,6 +388,7 @@ public sealed class PancakesSystem(
         }
 
         Guests.Write(writer);
+        SquadMeals.Write(writer);
     }
 
     /// <inheritdoc />
@@ -379,7 +405,8 @@ public sealed class PancakesSystem(
         int stoves = reader.ReadInt32();
         for (int i = 0; i < stoves; i++) _stoves[reader.ReadString()] = reader.ReadString();
 
-        if (version >= 3) Guests.Read(reader, version - 2);   // save 3 wrote dining format 1, each save since the next format
+        if (version >= 3) Guests.Read(reader, Math.Min(version - 2, DiningSave.Version));   // save 3 wrote dining format 1, 4 and 5 the next ones
+        if (version >= 6) SquadMeals.Read(reader);
 
         Publish();
     }
@@ -396,6 +423,7 @@ public sealed class PancakesSystem(
         hasher.Add(ServerJobs.OnDuty);
         Menu.Hash(ref hasher);
         Guests.Hash(ref hasher);
+        SquadMeals.Hash(ref hasher);
     }
 
     #endregion
@@ -442,6 +470,11 @@ public sealed record KitchenView(ulong Seed, ImmutableArray<RecipeView> Recipes,
 /// A recipe of the book as the windows show it.
 /// </summary>
 public sealed record RecipeView(string Key, string Name, bool Favourite, long LastOrdered);
+
+/// <summary>
+/// A dining table's Eat here button: the selected characters sit down there to a meal.
+/// </summary>
+public sealed record SquadMealCommand(string Table, ImmutableArray<CharacterId> Diners) : SimCommand;
 
 /// <summary>
 /// Keeps the recipe of this key in the book, naming it now if it was never seen.

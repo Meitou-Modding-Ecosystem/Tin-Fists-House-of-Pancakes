@@ -47,7 +47,7 @@ public sealed class Dining(
     /// <summary>
     /// How near its chair's origin a guest on the chair's task counts as sitting on it, in world units (the game sets it on the origin).
     /// </summary>
-    const float OnChair = 1;
+    public const float OnChair = 1;
 
     /// <summary>
     /// Game hours waited at the stand past which the group's tip drops (the owner's number).
@@ -88,6 +88,11 @@ public sealed class Dining(
     /// The seats of the tables.
     /// </summary>
     public Seating Seats { get; } = new();
+
+    /// <summary>
+    /// The squad meals, whose tables and chairs guests are not given; null for none.
+    /// </summary>
+    public Meals? Meals { get; set; }
 
     /// <summary>
     /// The game hour the next group may set out.
@@ -355,7 +360,7 @@ public sealed class Dining(
         var steward = stewards.Free(world, stand);
         if (steward.IsNone) return;
 
-        var taken = _parties.Values.Select(p => p.Table).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var taken = _parties.Values.Select(p => p.Table).OfType<string>().Concat(Meals?.Tables ?? []).ToHashSet(StringComparer.Ordinal);
         int size = Members(party).Count(g => g.Phase != GuestPhase.Done);
         if (Seating.FreeTable(world, stand, size, taken) is not { } table) return;
 
@@ -373,7 +378,8 @@ public sealed class Dining(
     /// </summary>
     void GiveChairs(World world, BuildSite table, IReadOnlyList<Guest> guests)
     {
-        var held = _guests.Values.Where(g => g.Phase != GuestPhase.Done).Select(g => g.Chair).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var held = _guests.Values.Where(g => g.Phase != GuestPhase.Done).Select(g => g.Chair).OfType<string>().Concat(Meals?.Chairs ?? [])
+            .ToHashSet(StringComparer.Ordinal);
         var free = new Queue<BuildSite>(Chairs.Round(world, table).Where(c => !held.Contains(c.Id)));
         foreach (var guest in guests)
         {
