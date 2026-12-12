@@ -254,3 +254,9 @@ The owner's rules for the parts still to come:
 - Drinks are ordered first when the drinks menu is on, and billed like food.
 - The restaurant's own decorations count here and in Bathhouse's soak quality.
 - A server plays a talk animation while taking and calling orders.
+
+## What's new
+
+Once a world runs, when the mod is newer than the version the player last saw, the shared What's new window (GutenStructure
+docs/whats-new.md) lists each release since from `HouseOfPancakes/changes.json` (newest first). Its X, Esc or a click outside it closes it and keeps
+the version in the hidden setting `SeenVersion`. Each player-facing version bump adds an entry at the top.

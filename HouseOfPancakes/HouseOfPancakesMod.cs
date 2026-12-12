@@ -1,3 +1,4 @@
+using GutenStructure.WhatsNew;
 using HouseOfPancakes.Cooking;
 using HouseOfPancakes.Guests;
 using HouseOfPancakes.Kitchen;
@@ -45,7 +46,7 @@ public sealed class HouseOfPancakesMod : IMod, IModDataPhase
     /// </summary>
     public void Initialize(ModContext context)
     {
-        context.AddSettings(PancakesSettings.Current);
+        WhatsNewWindow.Add(context, context.AddSettings(PancakesSettings.Current));
         var catalogue = IngredientCatalogue.From(context.Data);
         context.Log($"{catalogue.All.Count} ingredients");
 
