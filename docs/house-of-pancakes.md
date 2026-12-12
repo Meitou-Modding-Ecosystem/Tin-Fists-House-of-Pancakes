@@ -93,11 +93,12 @@ The stove's recipe is saved per building with the recipe book.
 
 ## Cook
 
-The Restaurant Stove offers "Work as: Cook" (task type 5301). A cook works the stove's recipe on repeat (`Cooking/CookPlan.cs`), one errand at a
-time:
+The Restaurant Stove offers "Work as: Cook" (task type 5301). A cook cooks to order, else the stove's recipe on repeat (`Cooking/CookPlan.cs`),
+one errand at a time:
 
 1. A dish in hand goes to the base's nearest serving table with room.
-2. With no recipe on the stove, or no serving table with room, the cook does nothing.
+2. The recipe is the oldest guest order that the base's serving tables and stoves hold fewer dishes of than are ordered and whose ingredients
+   the base holds; with none, the stove's recipe. With neither, or no serving table with room, the cook does nothing.
 3. Otherwise the cook fetches the first ingredient the stove lacks from the base's nearest store holding it (as many as the recipe still needs)
    and puts it in the stove. It starts only when the stove, its hands and the stores hold the whole recipe between them.
 4. Once the stove holds the whole recipe, the cook cooks it for 10 game minutes under a "Cooking" bar, the stove's ingredients are used up and
@@ -144,12 +145,51 @@ player. Until the reputation milestone every kind may come.
 - Seated guests sit on the floor at their seats. A guest's status box says what it waits for and the hours before its group leaves. The stand's
   panel shows how many wait to be seated and any pause; a table's shows the group seated there.
 - Debug row "send guests (kind)" sends a group now, whatever the hours and pacing.
+- A group leaves once every guest has paid. One leaving hungry (above) still pays for the dishes eaten; a group where nobody is left unserved
+  never leaves hungry.
 
 ## Steward
 
 The Welcome Stand offers "Work as: Seat Guests" (task type 5302, `Guests/Stewards.cs`), a permanent job. The steward stands at its post 1.5 m in
 front of the stand. When a group waits and a table fits it, a steward standing at its post seats it: the steward walks to the table and back,
 and the guests walk to their seats. Without a steward on duty a group waits until it leaves.
+
+## Server
+
+Every dining table offers "Work as: Serve Tables" (task type 5304, `Guests/Servers.cs`), a permanent job serving every table within 100 m of the
+one it was given at. A free server picks, in this order, an errand no other server holds:
+
+1. A dish it carries, to the guest who ordered it.
+2. The bill, to a group whose guests have all eaten.
+3. Orders, from a seated group (the longest seated first). Once the server has stood there 5 seconds, each guest who has sat for its rolled
+   10 to 30 seconds orders; when all have, the server walks to the base's nearest Restaurant Stove and calls the orders ("Order in! 2 ...").
+4. An ordered dish waiting on the base's serving tables or stoves, fetched into its hands (the oldest order first).
+
+With nothing to do it stands in front of its table.
+
+## Service
+
+- A guest orders a dish picked at random from the Serving Menu, says it in a speech bubble and, with *Show orders on screen* (setting, on), the
+  order shows as a notice. The stove's window lists recipes ordered.
+- The guest's status box says what it waits for (a table, a server, the dish, the bill); the table's panel lists each order with its hours.
+- A guest served the dish it ordered eats for 10 to 30 seconds, then waits for the bill. A dish cooked within 4 game hours of reaching the table
+  is fresh (each dish keeps its cooking hour in the tag `house.of.pancakes.cooked`).
+- At the bill every guest who ate pays (below) and the group leaves.
+
+## Bills
+
+A guest pays its dish's worth x (1 + (the recipe's service quality + the service's) / 100), never below 0 (`Guests/Bills.cs`). The service's:
+
+| What | Percent |
+| --- | --- |
+| Served over 2 game hours after ordering | -10 |
+| Served over 3 game hours after ordering | -30 (instead) |
+| No decoration within 100 m of the table | -20 |
+| Each decoration within 100 m | +2, at most +10 |
+| Seated more than 1 hour after reaching the stand | -20 |
+| Fresh | +20 |
+
+Decorations are Bathhouse's (every piece of its build menu whose text starts "Decoration:"), counted by record id when it loads.
 
 ## Value
 
@@ -170,10 +210,6 @@ same inputs always give the same list.
 
 The owner's rules for the parts still to come:
 
-- Each seated guest orders 10 to 30 seconds after the server reaches the table (after drinks, when the drinks menu is on), picking at random from
-  the active menu of up to 6 dishes.
-- An order shows in a speech bubble, on the guest's and the table's panel, and as a gold line on screen (setting).
-- A server serves every table within 100 m of the table it was assigned at. Cooks will cook what guests order rather than one recipe on repeat.
-- Bill = the food and drink's worth x (1 + service quality): over 2 hours -10%, over 3 hours -30%, no decoration -20%, seated after more than
-  1 hour at the stand -20%, the recipe's quality, made within 4 hours +20%, +2% per decoration within 100 m up to +10%. Bathhouse's decorations
-  count here and ours count there.
+- Drinks are ordered first when the drinks menu is on, and billed like food.
+- The restaurant's own decorations count here and in Bathhouse's soak quality.
+- A server plays a talk animation while taking and calling orders.
