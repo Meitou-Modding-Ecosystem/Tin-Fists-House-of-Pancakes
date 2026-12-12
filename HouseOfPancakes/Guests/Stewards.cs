@@ -2,6 +2,7 @@ using System.Numerics;
 using HouseOfPancakes.Cooking;
 using HouseOfPancakes.Records;
 using Meitou.Data.Gameplay.Ai;
+using Meitou.Data.World;
 using Meitou.Simulation;
 using Meitou.Simulation.Ai;
 using Meitou.Simulation.Construction;
@@ -11,8 +12,8 @@ using Meitou.Simulation.Production;
 namespace HouseOfPancakes.Guests;
 
 /// <summary>
-/// The Seat Guests job (docs/house-of-pancakes.md "Steward"): offered on the Welcome stand, a permanent job. The steward stands at its post in front
-/// of the stand; when a group is seated it walks them to their table and comes back.
+/// The Seat Guests job (docs/house-of-pancakes.md "Steward"): offered on the Welcome stand, a permanent job. The steward stands at its post
+/// beside the stand's painted front, facing out; when a group is seated it walks them to their table and comes back.
 /// </summary>
 public sealed class Stewards : IJobSource
 {
@@ -63,9 +64,9 @@ public sealed class Stewards : IJobSource
     public int OnDuty => _duty.Count;
 
     /// <summary>
-    /// Where a stand's steward keeps its post: in front of it.
+    /// Where a stand's steward keeps its post: the stand's use node, beside its painted front (<see cref="KitchenRecords.StandSpot"/>).
     /// </summary>
-    public static Vector3 Post(BuildSite stand) => Base.FrontOf(stand);
+    public static Vector3 Post(BuildSite stand) => Base.At(stand, KitchenRecords.StandSpot);
 
     #region Chooser
 
@@ -170,7 +171,7 @@ public sealed class Stewards : IJobSource
             return;
         }
 
-        if (world.Characters.Next[slot].Task != (byte)CharacterTask.Idle) Stay(world, slot, duty);
+        if (world.Characters.Next[slot].Task != (byte)CharacterTask.Idle) Stay(world, slot, duty, stand);
     }
 
     /// <summary>
@@ -180,10 +181,13 @@ public sealed class Stewards : IJobSource
         TaskStart.Start(world, slot, new TaskRequest(CharacterTask.GoTo, Type, TaskSource.Job) { Point = to, Job = duty.Job });
 
     /// <summary>
-    /// Stands at the post on the job's row.
+    /// Stands at the post on the job's row, facing the way the stand does.
     /// </summary>
-    static void Stay(World world, int slot, Duty duty) =>
+    static void Stay(World world, int slot, Duty duty, BuildSite stand)
+    {
+        world.Characters.Next[slot].Yaw = TownBuildings.YawOf(stand.Rotation);
         TaskStart.Start(world, slot, new TaskRequest(CharacterTask.Idle, Type, TaskSource.Job) { Job = duty.Job });
+    }
 
     #endregion
 
