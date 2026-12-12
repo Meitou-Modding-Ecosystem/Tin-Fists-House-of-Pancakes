@@ -74,6 +74,8 @@ The pieces sit in the RESTAURANT build menu and found a player outpost where the
 Own models (`Structures/`, docs/structures.md): `welcome-stand.glb` (block 0, building `900000-`), `restaurant-stove.glb` (block 1,
 `900100-`) and `dining-table-2.glb` (block 2, `900200-`, turned 90 degrees so its place mats face front and back), imported into the deployed mod and unlocked by nothing on their own. A piece copies its model's building, keeping its stand-in's
 `construction` and `build materials`; where the data has no model (tests, tools reading the game alone) it copies the stand-in's look.
+The stove on its own model has three of the game's use nodes (`1183-gamedata.base`) 0.8 m in front of its centre, at its left, middle and
+right, so anyone using it (its store, a Use order) walks to the nearest one at the front; its cook stands at the middle one.
 
 ## Research
 

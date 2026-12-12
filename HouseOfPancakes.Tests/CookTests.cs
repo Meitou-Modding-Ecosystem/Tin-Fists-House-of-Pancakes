@@ -31,7 +31,7 @@ public sealed class CookTests
 
         var legs = rig.Plan()!.ToList();
 
-        Assert.Equal([Base.FrontOf(rig.Store), Base.FrontOf(rig.Stove)], legs.Select(l => l.Point));
+        Assert.Equal([Base.FrontOf(rig.Store), Base.FrontOf(rig.Stove, KitchenRecords.StoveFront)], legs.Select(l => l.Point));
     }
 
     [Fact]
@@ -43,7 +43,7 @@ public sealed class CookTests
 
         var leg = Assert.Single(rig.Plan()!);
 
-        Assert.Equal(Base.FrontOf(rig.Stove), leg.Point);
+        Assert.Equal(Base.FrontOf(rig.Stove, KitchenRecords.StoveFront), leg.Point);
         Assert.Equal(DishValue.CookHours, leg.Hours);
         Assert.Equal(CookPlan.Cooking, leg.Bar);
     }

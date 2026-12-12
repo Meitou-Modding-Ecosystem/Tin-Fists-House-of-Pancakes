@@ -49,6 +49,17 @@ static class KitchenRecords
     const int StoveWidth = 8, StoveHeight = 8;
 
     /// <summary>
+    /// How far in front of its centre (local +Z) the stove's own model is worked from, in world units: its 0.63 m depth halved and half a metre
+    /// more.
+    /// </summary>
+    public const float StoveFront = 8;
+
+    /// <summary>
+    /// Where along its 1.9 m front the stove's own model is worked from (local X), in world units: left, middle and right.
+    /// </summary>
+    static readonly float[] StoveSpots = [-6, 0, 6];
+
+    /// <summary>
     /// The serving table's grid, in inventory cells.
     /// </summary>
     const int TableWidth = 8, TableHeight = 8;
@@ -81,6 +92,7 @@ static class KitchenRecords
     {
         var standIn = RecordKit.Model(game, FcsRecordType.Building, CookingStove, "Cooking Stove");
         var record = RecordKit.OnOwnLook(game, Ids.StoveLook, standIn, Ids.Stove, "Restaurant Stove", "functionality", "upgrades to", "produces");
+        if (game.Find(Ids.StoveLook) is { Type: FcsRecordType.Building }) RecordKit.UseNodes(record, StoveFront, StoveSpots);
         SetNoHauling(record, StoveWidth, StoveHeight);
         RecordKit.Listed(record,
             "A stove for cooking to order. Press Cooking grid to set the dish its cook makes, and give someone the Cook job here.");
