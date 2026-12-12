@@ -33,13 +33,13 @@ sealed class DiningRig
     /// </summary>
     public readonly List<string> Ordered = [];
 
-    public DiningRig(ProductionSystem? production = null)
+    public DiningRig(ProductionSystem? production = null, Decorations? decorations = null)
     {
         ITickSystem[] systems = production is null ? [] : [production];
         World = new World(new WorldSettings(), new OpenGroundWalkability((_, _) => 0), systems) { GameHours = 10 };
         World.Player.Faction = 0;
         var kitchen = new DiningKitchen(Kitchen.Catalogue, key => "Dish " + key, Ordered.Add);
-        Dining = new Dining(null, default, Stewards, kitchen);
+        Dining = new Dining(null, default, Stewards, kitchen, decorations);
         Servers = new Servers(() => Dining);
         Stand = Site("stand", Ids.WelcomeStand, Vector3.Zero);
     }

@@ -50,8 +50,11 @@ public sealed class HouseOfPancakesMod : IMod, IModDataPhase
         context.Log($"{catalogue.All.Count} ingredients");
 
         long dishBase = DishBase(context.Data);
+        var decorations = Decorations.From(context.Data);
+        context.Log($"{decorations.Ids.Count} decorations");
         var purpose = context.RngPurpose;
-        context.AddSystem("house-of-pancakes", build => _latest = new PancakesSystem(catalogue, dishBase, build.Data, purpose), SystemAnchor.End);
+        context.AddSystem(
+            "house-of-pancakes", build => _latest = new PancakesSystem(catalogue, dishBase, build.Data, purpose, decorations), SystemAnchor.End);
         context.AddJobType(Cooks.Type, Cooks.Name);
         context.AddJobOffer(Cooks.Offer);
         context.AddJobType(Stewards.Type, Stewards.Name);

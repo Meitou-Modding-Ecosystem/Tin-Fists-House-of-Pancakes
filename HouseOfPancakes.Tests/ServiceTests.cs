@@ -161,7 +161,7 @@ public sealed class ServiceTests
     {
         var rig = new DiningRig();
         var table = rig.Site("two", Ids.Table2, new Vector3(100, 0, 0));
-        rig.Site("plant", Bills.Decorations.First(), new Vector3(150, 0, 0));
+        rig.Site("plant", Decorations.Bathhouse.First(), new Vector3(150, 0, 0));
         var party = rig.Seated(2, table);
         foreach (var guest in rig.Members(party)) Eat(rig, guest, Pancake);
         rig.Step();

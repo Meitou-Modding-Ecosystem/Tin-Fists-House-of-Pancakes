@@ -19,7 +19,8 @@ namespace HouseOfPancakes;
 /// Dish record's own trade value, which a dish's price is scaled from (0: prices left alone); <paramref name="data"/> the world's population
 /// data guests are sent from (null: no guests come, as in tests of the kitchen alone).
 /// </summary>
-public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase = 0, PopulationData? data = null, RngPurpose purpose = default)
+public sealed class PancakesSystem(
+    IngredientCatalogue catalogue, long dishBase = 0, PopulationData? data = null, RngPurpose purpose = default, Decorations? decorations = null)
     : ITickSystem, IModSaveData, IStateHashed, IChooserOwner, ITradePriceFilter
 {
     /// <summary>
@@ -131,7 +132,7 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase 
     /// <summary>
     /// The guests.
     /// </summary>
-    public Dining Guests => _dining ??= new Dining(data, purpose, _stewards, new DiningKitchen(Catalogue, NameOf, Ordered));
+    public Dining Guests => _dining ??= new Dining(data, purpose, _stewards, new DiningKitchen(Catalogue, NameOf, Ordered), decorations);
 
     /// <summary>
     /// The Serve Tables job.

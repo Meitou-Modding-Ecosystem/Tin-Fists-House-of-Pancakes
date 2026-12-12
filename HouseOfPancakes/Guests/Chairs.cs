@@ -86,8 +86,8 @@ public static class Chairs
     }
 
     /// <summary>
-    /// Whether the game may turn a chair's sitter to a piece: a finished table, corpse disposal or refinery in the chair's building, or in its outpost
-    /// when the chair stands in none.
+    /// Whether the game may turn a chair's sitter to a piece: a finished table, corpse disposal or refinery in the chair's building, or in its
+    /// outpost when the chair stands in none.
     /// </summary>
     static bool Faceable(ProductionSystem production, BuildSite chair, BuildSite other) =>
         other.Complete && !other.Destroyed && other.Parent == chair.Parent && (chair.Parent is not null || other.Town == chair.Town)
