@@ -1,6 +1,9 @@
+using HouseOfPancakes.Cooking;
 using HouseOfPancakes.Kitchen;
 using HouseOfPancakes.Recipes;
 using HouseOfPancakes.Records;
+using Meitou.Data;
+using Meitou.Data.Gameplay.Economy;
 using Meitou.Modding;
 using Meitou.Simulation;
 
@@ -45,11 +48,21 @@ public sealed class HouseOfPancakesMod : IMod, IModDataPhase
         var catalogue = IngredientCatalogue.From(context.Data);
         context.Log($"{catalogue.All.Count} ingredients");
 
-        context.AddSystem("house-of-pancakes", _ => _latest = new PancakesSystem(catalogue), SystemAnchor.End);
+        long dishBase = DishBase(context.Data);
+        context.AddSystem("house-of-pancakes", _ => _latest = new PancakesSystem(catalogue, dishBase), SystemAnchor.End);
+        context.AddJobType(Cooks.Type, Cooks.Name);
+        context.AddJobOffer(Cooks.Offer);
         context.AddUi(new StoveWindow(() => _latest, context.Enqueue, () => context.Tick));
+        context.AddUi(new DishTooltip(() => _latest));
         context.AddDebugCommand("House of Pancakes: sample recipe names (count)", debug => Samples(debug, catalogue), hasField: true);
         context.AddDebugCommand("House of Pancakes: list ingredients", _ => Told(context, Ingredients(catalogue)));
     }
+
+    /// <summary>
+    /// The Dish record's own trade value, which dishes' prices are scaled from; 0 when the data has no Dish.
+    /// </summary>
+    static long DishBase(GameDatabase data) =>
+        data.Find(Ids.Dish) is { } dish ? ItemValue.Of(data, dish, 0, true, PriceConstants.FromDatabase(data)) : 0;
 
     /// <summary>
     /// Names a few random grids of the catalogue's ingredients, so the namer can be seen in game.

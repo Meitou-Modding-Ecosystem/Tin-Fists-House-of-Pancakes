@@ -1,16 +1,42 @@
 using System.Collections.Immutable;
+using HouseOfPancakes.Cooking;
 using HouseOfPancakes.Recipes;
 using Meitou.Modding;
 using Meitou.Simulation;
+using Meitou.Simulation.Ai;
+using Meitou.Simulation.Trading;
 
 namespace HouseOfPancakes;
 
 /// <summary>
 /// The mod's world state (docs/house-of-pancakes.md): the save's recipe book and the recipe each stove is set to. Changes come in as commands
 /// from the windows, so every one lands between ticks and is saved with the world; the windows read the <see cref="View"/> published after each.
+/// It runs the Cook job and prices dishes by their recipe. <paramref name="dishBase"/> is the Dish record's own trade value, which a dish's price
+/// is scaled from (0: prices left alone).
 /// </summary>
-public sealed class PancakesSystem(IngredientCatalogue catalogue) : ITickSystem, IModSaveData, IStateHashed
+public sealed class PancakesSystem(IngredientCatalogue catalogue, long dishBase = 0)
+    : ITickSystem, IModSaveData, IStateHashed, IChooserOwner, ITradePriceFilter
 {
+    /// <summary>
+    /// How often the cooks are walked on, in ticks.
+    /// </summary>
+    public const int CheckEveryTicks = 30;
+
+    /// <summary>
+    /// The Cook job's errands, made on first use (they plan through this system).
+    /// </summary>
+    Cooks? _cooks;
+
+    /// <summary>
+    /// The work bars shown over cooks.
+    /// </summary>
+    readonly WorkBars _bars = new();
+
+    /// <summary>
+    /// Whether the book changed outside a command (a dish cooked), so the view is published at the next step.
+    /// </summary>
+    bool _dirty;
+
     /// <summary>
     /// The save format's version: 1 the recipe book and the stoves.
     /// </summary>
@@ -42,6 +68,11 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue) : ITickSystem,
     public KitchenView View { get; private set; } = KitchenView.Empty;
 
     /// <summary>
+    /// The Cook job.
+    /// </summary>
+    public Cooks CookJobs => _cooks ??= new Cooks(new CookPlan(this));
+
+    /// <summary>
     /// The recipe key a stove is set to, or null.
     /// </summary>
     public string? StoveRecipe(string site) => _stoves.GetValueOrDefault(site);
@@ -55,6 +86,39 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue) : ITickSystem,
         foreach (var command in commands) changed |= Apply(command);
 
         if (changed || fresh) Publish();
+    }
+
+    /// <inheritdoc />
+    public void Register(ChooserRegistry chooser) => chooser.Jobs(Cooks.Type, CookJobs);
+
+    /// <inheritdoc />
+    public void SlowWorld(World world)
+    {
+        if (world.Tick % CheckEveryTicks != 0) return;
+
+        CookJobs.Step(world);
+        _bars.Show(world, CookJobs.Bars(world));
+        if (!_dirty) return;
+
+        _dirty = false;
+        Publish();
+    }
+
+    /// <summary>
+    /// Notes a dish of the recipe was cooked: it enters the book if it was never seen.
+    /// </summary>
+    public void Cooked(string key)
+    {
+        if (Book.Find(RecipeGrid.FromKey(key).Key) is null) _dirty |= See(key) is not null;
+    }
+
+    /// <inheritdoc />
+    public long Price(World world, in TradeDeal deal, long price)
+    {
+        if (dishBase <= 0 || deal.Item is not { } item || Dishes.KeyOf(item) is not { } key) return price;
+
+        long worth = DishValue.Worth(RecipeGrid.FromKey(key), Catalogue);
+        return (long)Math.Round((double)price * worth / dishBase);
     }
 
     /// <summary>
@@ -150,6 +214,7 @@ public sealed class PancakesSystem(IngredientCatalogue catalogue) : ITickSystem,
         foreach (var entry in Book.Entries) hasher.Add(entry.Favourite);
 
         hasher.Add(_stoves.Count);
+        hasher.Add(CookJobs.Busy);
     }
 
     #endregion

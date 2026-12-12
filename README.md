@@ -23,6 +23,7 @@ Block 5300-5399
 
 | Number | Pool | Use |
 | --- | --- | --- |
+| 5301 | Task type | Job: Cook (offered on the Restaurant Stove) |
 
 ## Layout
 

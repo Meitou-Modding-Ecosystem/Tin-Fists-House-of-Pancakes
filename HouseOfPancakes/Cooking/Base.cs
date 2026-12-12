@@ -1,0 +1,72 @@
+using System.Numerics;
+using HouseOfPancakes.Records;
+using Meitou.Simulation;
+using Meitou.Simulation.Construction;
+using Meitou.Simulation.Items;
+
+namespace HouseOfPancakes.Cooking;
+
+/// <summary>
+/// The stove's base (docs/house-of-pancakes.md "Cook"): the outpost it stands in, whose stores the cook fetches from and whose serving tables
+/// take its dishes. A stove in no outpost reaches <see cref="NoOutpostReach"/>.
+/// </summary>
+public static class Base
+{
+    /// <summary>
+    /// How far a stove in no outpost reaches, in world units (1 = 1 dm): the 125 m a new outpost starts with.
+    /// </summary>
+    public const float NoOutpostReach = 1250;
+
+    /// <summary>
+    /// How far in front of a piece a worker stands, in world units.
+    /// </summary>
+    const float Front = 15;
+
+    /// <summary>
+    /// The pieces of the stove's base: built, standing, the same outpost (or within reach when it has none).
+    /// </summary>
+    public static IEnumerable<BuildSite> PiecesOf(World world, BuildSite stove) =>
+        world.Buildings.All.Where(site => site.Complete && !site.Destroyed && SameBase(stove, site));
+
+    /// <summary>
+    /// The base's stores that hold <paramref name="record"/>, nearest first; never a stove or a serving table.
+    /// </summary>
+    public static IEnumerable<(BuildSite Site, Inventory Store)> StoresWith(World world, BuildSite stove, string record)
+    {
+        foreach (var site in PiecesOf(world, stove).OrderBy(s => Flat(s.Position, stove.Position)))
+        {
+            if (site.Record is Ids.Stove or Ids.ServingTable) continue;
+            if (world.Machines.Find(site.Id) is not { Data.IsStorage: true, Storage: { } store }) continue;
+            if (Goods.Count(store, record) > 0) yield return (site, store);
+        }
+    }
+
+    /// <summary>
+    /// The base's nearest serving table with room for <paramref name="dish"/>, or null.
+    /// </summary>
+    public static BuildSite? TableFor(World world, BuildSite stove, ItemInstance dish) =>
+        PiecesOf(world, stove)
+            .Where(site => site.Record == Ids.ServingTable)
+            .OrderBy(site => Flat(site.Position, stove.Position))
+            .FirstOrDefault(site => Goods.StoreOf(world, site)?.HasRoomFor(dish) == true);
+
+    /// <summary>
+    /// Where a worker stands to use a piece: in front of it.
+    /// </summary>
+    public static Vector3 FrontOf(BuildSite site) => site.Position + Vector3.Transform(new Vector3(0, 0, Front), site.Rotation);
+
+    /// <summary>
+    /// The distance between two points on the ground.
+    /// </summary>
+    public static float Flat(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.X, a.Z), new Vector2(b.X, b.Z));
+
+    /// <summary>
+    /// Whether a piece is in the stove's base.
+    /// </summary>
+    static bool SameBase(BuildSite stove, BuildSite site)
+    {
+        if (stove.InNoTown) return Flat(stove.Position, site.Position) <= NoOutpostReach;
+
+        return !site.InNoTown && site.Town == stove.Town;
+    }
+}

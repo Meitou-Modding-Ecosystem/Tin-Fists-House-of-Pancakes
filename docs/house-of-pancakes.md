@@ -87,6 +87,26 @@ An owned Restaurant Stove's panel has a Cooking grid button. Its window (`Kitche
 
 The stove's recipe is saved per building with the recipe book.
 
+## Cook
+
+The Restaurant Stove offers "Work as: Cook" (task type 5301). A cook works the stove's recipe on repeat (`Cooking/CookPlan.cs`), one errand at a
+time:
+
+1. A dish in hand goes to the base's nearest serving table with room.
+2. With no recipe on the stove, or no serving table with room, the cook does nothing.
+3. Otherwise the cook fetches the first ingredient the stove lacks from the base's nearest store holding it (as many as the recipe still needs)
+   and puts it in the stove. It starts only when the stove, its hands and the stores hold the whole recipe between them.
+4. Once the stove holds the whole recipe, the cook cooks it for 10 game minutes under a "Cooking" bar, the stove's ingredients are used up and
+   the dish goes to a serving table.
+
+The base is the stove's outpost; a stove in no outpost reaches 125 m. Stoves and serving tables are never fetched from.
+
+## Dishes
+
+A dish is a Dish item whose tag (under `house.of.pancakes`) holds its recipe's key. Its charges are the recipe's nutrition, so eating it feeds
+what its ingredients would. A trader prices it as the Dish record scaled to the recipe's worth (`PancakesSystem.Price`). Its tooltip shows the
+recipe's name from the save's book and its worth. A recipe cooked for the first time enters the book.
+
 ## Value
 
 | What | Rule |
@@ -110,8 +130,7 @@ The owner's rules for the parts still to come:
   sitting (after drinks, when the drinks menu is on), picking at random from the active menu of up to 6 dishes.
 - An order shows in a speech bubble, on the guest's and the table's panel, and as a gold line on screen (setting). Guests leave after 4 hours
   unserved; then none come for 3 days.
-- A cook at the stove fetches the set recipe's ingredients one by one, cooks it in 10 minutes, and carries it to the serving table. A server
-  serves every table within 100 m of the table it was assigned at.
+- A server serves every table within 100 m of the table it was assigned at. Cooks will cook what guests order rather than one recipe on repeat.
 - Bill = the food and drink's worth x (1 + service quality): over 2 hours -10%, over 3 hours -30%, no decoration -20%, seated after more than
   1 hour at the stand -20%, the recipe's quality, made within 4 hours +20%, +2% per decoration within 100 m up to +10%. Bathhouse's decorations
   count here and ours count there.
