@@ -1,4 +1,5 @@
 using HouseOfPancakes.Records;
+using Meitou.Content;
 using Meitou.Data;
 using Meitou.Data.Fcs;
 
@@ -127,6 +128,58 @@ public sealed class RecordTests
             Assert.Single(template.GetReferences("leader"));
         }
     }
+
+    [Theory]
+    [InlineData(Ids.WelcomeStand, Ids.WelcomeStandLook, "3469-otto.mod")]
+    [InlineData(Ids.Stove, Ids.StoveLook, "1944-gamedata.base")]
+    public void A_piece_takes_its_own_model_at_its_stand_ins_cost_when_the_model_is_deployed(string piece, string look, string standIn)
+    {
+        Assert.SkipWhen(GameInstall.Locate() is null, "No game install (KENSHI_PATH).");
+        var game = GameDatabase.Load(LoadOrder.BaseGame(GameInstall.Locate()!), WithLooks);
+
+        var record = game.Find(piece)!;
+        var cost = game.Find(standIn)!;
+        Assert.Equal(Targets(game.Find(OwnModel)!, "parts"), Targets(record, "parts"));
+        Assert.Equal(Targets(cost, "construction"), Targets(record, "construction"));
+        Assert.Equal(cost.Ints["build materials"], record.Ints["build materials"]);
+        Assert.NotNull(game.Find(look));
+    }
+
+    [Theory]
+    [InlineData(Ids.WelcomeStand, "3469-otto.mod")]
+    [InlineData(Ids.Stove, "1944-gamedata.base")]
+    public void Without_its_own_model_a_piece_looks_like_its_stand_in(string piece, string standIn)
+    {
+        var game = Game();
+
+        Assert.Equal(Targets(game.Find(standIn)!, "parts"), Targets(game.Find(piece)!, "parts"));
+    }
+
+    /// <summary>
+    /// The game's Small Table, standing in for the imported models.
+    /// </summary>
+    const string OwnModel = "3471-otto.mod";
+
+    /// <summary>
+    /// Adds stand-ins for the model buildings the structure import merges into the deployed mod (copies of the Small Table), then the mod's
+    /// records, as the game loads them.
+    /// </summary>
+    static void WithLooks(GameDatabase game)
+    {
+        var looks = new FcsFile { Author = "test", Description = "The imported models." };
+        looks.Records.Add(RecordKit.Copy(game.Find(OwnModel)!, Ids.WelcomeStandLook, "Welcome Stand model"));
+        looks.Records.Add(RecordKit.Copy(game.Find(OwnModel)!, Ids.StoveLook, "Restaurant Stove model"));
+        for (int k = 0; k < looks.Records.Count; k++) looks.Records[k].Id = k + 1;
+
+        looks.NextId = looks.Records.Count + 1;
+        game.Apply(looks, Ids.FileName);
+        game.Apply(PancakesData.File(game), Ids.FileName);
+    }
+
+    /// <summary>
+    /// The string ids a record's list links to.
+    /// </summary>
+    static IEnumerable<string> Targets(GameRecord record, string list) => record.GetReferences(list).Select(l => l.TargetStringId);
 
     /// <summary>
     /// The loaded game, or a skip without an install.
