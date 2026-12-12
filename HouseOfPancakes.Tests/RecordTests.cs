@@ -113,6 +113,20 @@ public sealed class RecordTests
         Assert.All(owners, owner => Assert.Contains(Ids.GuestGoal, owner.GetReferences("AI Goals").Select(l => l.TargetStringId)));
     }
 
+    [Fact]
+    public void Only_the_player_faction_lists_the_squad_meal_goal_beside_the_guest_goal()
+    {
+        var game = Game();
+        var goal = game.Find(Ids.MealGoal)!;
+        var player = game.Find("204-gamedata.base")!.GetReferences("AI Goals").Select(l => l.TargetStringId).ToList();
+
+        Assert.Equal(Ids.MealGoalType, goal.Ints["enum"]);
+        Assert.Contains(Ids.MealGoal, player);
+        Assert.Contains(Ids.GuestGoal, player);
+        Assert.All(game.OfType(FcsRecordType.Race), race =>
+            Assert.DoesNotContain(Ids.MealGoal, race.GetReferences("AI Goals").Select(l => l.TargetStringId)));
+    }
+
     [Theory]
     [InlineData(2)]
     [InlineData(6)]

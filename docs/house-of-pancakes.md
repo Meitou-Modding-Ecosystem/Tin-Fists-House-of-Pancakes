@@ -67,6 +67,7 @@ these ids.
 | Welcome Stand | `12-HouseOfPancakes.mod` | its own model (a menu board), the Shop Counter's (`3469-otto.mod`) cost | no storage; its window sets the Serving Menu |
 | Dining Table (2, 4, 6 seats) | `13-`, `14-`, `15-HouseOfPancakes.mod` | 2: its own model, Small Table's (`3471-otto.mod`) cost; Table (`3472-otto.mod`), Round table (`900-gamedata.base`) | the game's `table` function (`14498-gamedata.base`), no storage; guests sit round it |
 | Dining at the restaurant | `90-HouseOfPancakes.mod` | new `AI_TASK`, task type 5303, urgent | the guest goal, added to every race's and the player faction's `AI Goals` |
+| A meal at the restaurant | `91-HouseOfPancakes.mod` | new `AI_TASK`, task type 5305, urgent | the squad meal goal, added to the player faction's `AI Goals` |
 | Restaurant guests | `1002-` to `1306-HouseOfPancakes.mod` | each guest kind's squad template | `1000 + 100 x kind + size`: the leader plus size - 1 of its first member, `dont multiply` |
 
 The pieces sit in the RESTAURANT build menu and found a player outpost where they stand, once Culinary Arts is done.
@@ -197,6 +198,21 @@ With nothing to do it stands in front of its table.
 - A guest served the dish it ordered eats for 10 to 30 seconds, then waits for the bill. A dish cooked within 4 game hours of reaching the table
   is fresh (each dish keeps its cooking hour in the tag `house.of.pancakes.cooked`).
 - At the bill every guest who ate pays (below) and the group leaves.
+
+## Squad meals
+
+An owned dining table's panel has an Eat here button (`Guests/Meals.cs`). The player's selected living people who are not at a meal already sit
+down there, as many as the table seats, while no guest group holds it:
+
+- Each needs a dish: the first it carries, else one on the base's serving tables beyond the number guests have ordered of that recipe. One without
+  is left out and the player is told.
+- They take the table's chairs no guest or diner holds, as guests do (Guests above), the rest floor seats clear of them. Guests are not seated
+  at a table a meal holds, nor given its chairs.
+- The meal goal (task type 5305) runs from the walk to the last bite, so other mods can read a meal by its row (`cold.Running.Row`).
+- Seated, each eats for 10 to 30 seconds: the dish is used up and feeds its charges (a hundredth of a hunger point each) up to a full stomach.
+  Then it gets up. No bill. With no dish left by then it gets up hungry and the player is told.
+- An order of the player's, a fight or anything else that takes a diner ends its meal. The table's panel shows how many eat there. Diners are
+  saved.
 
 ## Bills
 

@@ -27,6 +27,7 @@ Block 5300-5399
 | 5302 | Task type | Job: Seat Guests (offered on the Welcome Stand) |
 | 5303 | Task type | Goal: dining at the restaurant (guests) |
 | 5304 | Task type | Job: Serve Tables (offered on the dining tables) |
+| 5305 | Task type | Goal: a squad meal at the restaurant (the player's people, from a dining table's Eat here) |
 
 ## Layout
 
