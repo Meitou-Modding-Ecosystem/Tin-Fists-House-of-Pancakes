@@ -2,7 +2,7 @@
   "id": "house.of.pancakes",
   "version": "0.9.0",
   "apiVersion": 3,
-  "gameVersion": ">=0.27.1",
+  "gameVersion": ">=0.27.0",
   "assemblies": [
     "HouseOfPancakes.dll"
   ],
