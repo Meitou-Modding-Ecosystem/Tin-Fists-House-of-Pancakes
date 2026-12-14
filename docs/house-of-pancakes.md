@@ -247,6 +247,15 @@ never used; a cell holding an ingredient keeps it in every recipe. The search wa
 service quality down and, within one, mixes the ingredients across all cells first; it stops once it has X that nothing left can beat. The
 same inputs always give the same list.
 
+## Fiefdom
+
+`Guests/FiefdomDraw`. With [Fiefdom](https://github.com/teppuM/meitou-fiefdom) (0.8.1) loaded, a player town with a built Welcome stand (its own
+town, or its parent building's) gains Fiefdom visitor draw equal to two staffed single-category shop counters, 2 × 1.25 = 2.5, however many
+stands it has. Fiefdom sends a group every `VisitorHours / (1 + 0.35 × draw)` hours (at least 3), up to `1 + floor(draw / 2)` groups at once
+(at most 4), and fills each visitor's purse by draw. A Harmony postfix on Fiefdom's `FiefdomSystem.VisitorDrawOf`, found by name in
+`Initialize`, so the mod never references Fiefdom; without it nothing is patched, and a Fiefdom without that method only gets a log line.
+Fiefdom's town window still lists only its own shops and inn in the visitors line.
+
 ## Design
 
 The owner's rules for the parts still to come:
