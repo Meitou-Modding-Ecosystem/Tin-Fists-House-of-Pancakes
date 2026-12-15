@@ -313,11 +313,12 @@ public sealed class PancakesSystem(
     }
 
     /// <summary>
-    /// Puts a recipe on the menu (keeping it in the book) or takes it off.
+    /// Puts a recipe on the menu (keeping it in the book) or takes it off. A recipe whose shape the menu already holds stays off it.
     /// </summary>
     bool Offer(string key, bool on)
     {
         if (!on) return Menu.Offer(RecipeGrid.FromKey(key).Key, false);
+        if (ServingMenu.SameShape(Menu.Dishes, key, Catalogue) is not null) return false;
 
         return See(key) is { } entry && Menu.Offer(entry.Key, true);
     }

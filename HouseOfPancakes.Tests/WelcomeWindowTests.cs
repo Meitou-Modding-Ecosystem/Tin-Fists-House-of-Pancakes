@@ -104,6 +104,26 @@ public sealed class WelcomeWindowTests
     }
 
     [Fact]
+    public void Tips_lists_the_menu_rules_and_every_bonus_on_screen_and_closes()
+    {
+        var rig = new Rig();
+        rig.Open();
+
+        rig.Host.Dispatch(rig.Arrange().Single(c => c.Caption == "Tips"));
+        var open = rig.Arrange();
+
+        Assert.Contains(open, c => c.Caption == "Each dish on the menu after the first");
+        Assert.Contains(open, c => c.Caption == $"+{Guests.Bills.PerMenuDish}%");
+        Assert.Contains(open, c => c.Caption == $"-{Guests.Bills.RepeatPenalty}%");
+        Assert.Contains(open, c => c.Caption.Contains($"menu holds {ServingMenu.MinDishes} dishes", StringComparison.Ordinal));
+        Assert.All(open, c => Assert.True(c.Bounds.X >= 0 && c.Bounds.X + c.Bounds.Width <= ScreenWidth, $"{c.Caption} at {c.Bounds}"));
+        Assert.All(open, c => Assert.True(c.Bounds.Y + c.Bounds.Height <= ScreenHeight, $"{c.Caption} at {c.Bounds}"));
+
+        rig.Host.Dispatch(open.Last(c => c.Caption == "Close"));
+        Assert.DoesNotContain(rig.Arrange(), c => c.Caption == "Each dish on the menu after the first");
+    }
+
+    [Fact]
     public void An_ingredient_switch_queues_its_approval()
     {
         var rig = new Rig();

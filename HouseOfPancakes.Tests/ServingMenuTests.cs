@@ -68,6 +68,26 @@ public sealed class ServingMenuTests
     }
 
     [Fact]
+    public void The_menu_takes_one_dish_of_each_shape()
+    {
+        var system = new PancakesSystem(Kitchen.Catalogue);
+        var toast = Kitchen.Grid([Kitchen.Egg, Kitchen.Meat, null], [Kitchen.Bread, Kitchen.Bread, null], Kitchen.Empty);
+        var otherToast = Kitchen.Grid([Kitchen.Greenfruit, Kitchen.Meat, null], [Kitchen.Bread, Kitchen.Bread, null], Kitchen.Empty);
+        var sandwich = Kitchen.Grid([Kitchen.Bread, Kitchen.Bread, null], [Kitchen.Meat, Kitchen.Egg, null], [Kitchen.Bread, Kitchen.Bread, null]);
+
+        system.Inputs(NewWorld(),
+        [
+            new OfferDishCommand(toast.Key, true) { Tick = 1 },
+            new OfferDishCommand(otherToast.Key, true) { Tick = 1 },
+            new OfferDishCommand(sandwich.Key, true) { Tick = 1 },
+        ]);
+
+        Assert.Equal([toast.Key, sandwich.Key], system.View.Menu.Dishes);
+        Assert.Equal(toast.Key, ServingMenu.SameShape(system.View.Menu.Dishes, otherToast.Key, Kitchen.Catalogue));
+        Assert.Null(ServingMenu.SameShape(system.View.Menu.Dishes, toast.Key, Kitchen.Catalogue));
+    }
+
+    [Fact]
     public void The_stove_lists_every_ingredient_until_some_are_approved()
     {
         var system = new PancakesSystem(Kitchen.Catalogue);

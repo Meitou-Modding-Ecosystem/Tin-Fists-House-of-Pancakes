@@ -90,6 +90,11 @@ public sealed class Dining(
     public Seating Seats { get; } = new();
 
     /// <summary>
+    /// How many dishes the menu held at the last step, which bills add <see cref="Bills.PerMenuDish"/> for (not saved: set again each step).
+    /// </summary>
+    int _menuDishes;
+
+    /// <summary>
     /// The squad meals, whose tables and chairs guests are not given; null for none.
     /// </summary>
     public Meals? Meals { get; set; }
@@ -143,6 +148,7 @@ public sealed class Dining(
     /// </summary>
     public void Step(World world, ServingMenu menu, PancakesSettings settings)
     {
+        _menuDishes = menu.Dishes.Count;
         Schedule(world, menu, settings);
         StepParties(world);
         Find(world);
@@ -166,13 +172,13 @@ public sealed class Dining(
         OpenStand(world) is { } stand && Send(world, menu, stand, kind);
 
     /// <summary>
-    /// Sends for a group when one is due: open hours, a dish on the menu, a stand with a table near it, room for another group and no pause.
+    /// Sends for a group when one is due: open hours, <see cref="ServingMenu.MinDishes"/> on the menu, a stand with a table near it, room for another group and no pause.
     /// </summary>
     void Schedule(World world, ServingMenu menu, PancakesSettings settings)
     {
         if (menu.GroupsPerDay <= 0 || _parties.Count >= settings.MostGroups) return;
         if (world.GameHours < NextGroupAt || world.GameHours < PausedUntil) return;
-        if (menu.Dishes.Count == 0 || !menu.IsOpen(world.GameHours % ServingMenu.DayHours) || OpenStand(world) is not { } stand) return;
+        if (menu.Dishes.Count < ServingMenu.MinDishes || !menu.IsOpen(world.GameHours % ServingMenu.DayHours) || OpenStand(world) is not { } stand) return;
         if (data is null || Arrivals.Pick(world, data, Serial, purpose) is not { } kind) return;
 
         NextGroupAt = world.GameHours + menu.HoursBetweenGroups;
@@ -692,6 +698,11 @@ public sealed class Dining(
     }
 
     /// <summary>
+    /// Whether a guest's order repeats one a guest before it in its group ordered.
+    /// </summary>
+    bool Repeats(Guest guest, Party party) => Members(party).Any(g => g.Place < guest.Place && g.Order == guest.Order);
+
+    /// <summary>
     /// What a guest who ate pays: its dish's worth times one plus the recipe's quality and its service's.
     /// </summary>
     long BillOf(Guest guest, Party party, int decorations)
@@ -699,12 +710,12 @@ public sealed class Dining(
         if (kitchen is null) return 0;
 
         var grid = RecipeGrid.FromKey(guest.Order!);
-        var service = new Bills.Service(guest.ServedAt - guest.OrderedAt, guest.Fresh, decorations, party.WaitedLong);
+        var service = new Bills.Service(guest.ServedAt - guest.OrderedAt, guest.Fresh, decorations, party.WaitedLong, _menuDishes, Repeats(guest, party));
         return Bills.Bill(DishValue.Worth(grid, kitchen.Catalogue), DishValue.Quality(grid, kitchen.Catalogue), service);
     }
 
     /// <summary>
-    /// A guest orders a dish picked at random from the menu, says it, and the order flashes on screen when the setting is on; with nothing on the
+    /// A guest orders a dish picked at random from the menu (among those nobody in its group ordered yet, while there are any), says it, and the order flashes on screen when the setting is on; with nothing on the
     /// menu it orders nothing and leaves.
     /// </summary>
     void Order(World world, Guest guest, ServingMenu menu, PancakesSettings settings)
@@ -715,8 +726,11 @@ public sealed class Dining(
             return;
         }
 
+        var taken = _guests.Values.Where(g => g.Party == guest.Party && g.Order is not null).Select(g => g.Order!).ToHashSet(StringComparer.Ordinal);
+        var fresh = menu.Dishes.Where(d => !taken.Contains(d)).ToList();
+        var choices = fresh.Count > 0 ? fresh : [.. menu.Dishes];
         float roll = Rng.Float(Rng.Hash(world.Seed, guest.Who.Value, purpose, DishSalt ^ (ulong)world.Tick));
-        string key = menu.Dishes[(int)(roll * menu.Dishes.Count) % menu.Dishes.Count];
+        string key = choices[(int)(roll * choices.Count) % choices.Count];
         guest.Order = key;
         guest.OrderedAt = world.GameHours;
         guest.Phase = GuestPhase.Ordered;

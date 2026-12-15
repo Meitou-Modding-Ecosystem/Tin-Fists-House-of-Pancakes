@@ -38,6 +38,11 @@ public static class ShapeGuide
     ];
 
     /// <summary>
+    /// The title a shape is shown with.
+    /// </summary>
+    public static string TitleOf(DishShape shape) => Examples.First(e => e.Shape == shape).Title;
+
+    /// <summary>
     /// The help's lines above the shapes.
     /// </summary>
     public const string Intro =

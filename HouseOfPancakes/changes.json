@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.10.0",
+    "lines": [
+      "Guests come once the Serving Menu holds 2 dishes, and each dish on it must be a different shape.",
+      "Every dish on the menu after the first adds 4% to tips. Guests in a group order different dishes, and one who has to repeat a dish tips 15% less.",
+      "Cells now add 4% each, different ingredients 16% and a fresh dish 16%.",
+      "A Tips button on the Serving Menu explains what guests pay and the menu's rules."
+    ]
+  },
+  {
     "version": "0.9.0",
     "lines": [
       "With Fiefdom, a town with a Welcome Stand draws visitors as two shop counters do.",

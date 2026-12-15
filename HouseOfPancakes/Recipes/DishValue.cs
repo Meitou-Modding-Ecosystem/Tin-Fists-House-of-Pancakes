@@ -18,12 +18,12 @@ public static class DishValue
     /// <summary>
     /// Service quality per cell used, in percent.
     /// </summary>
-    public const int QualityPerCell = 5;
+    public const int QualityPerCell = 4;
 
     /// <summary>
     /// Service quality per different ingredient, in percent.
     /// </summary>
-    public const int QualityPerIngredient = 20;
+    public const int QualityPerIngredient = 16;
 
     /// <summary>
     /// Service quality for alcohol in a dish that is not a drink, in percent.

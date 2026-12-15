@@ -30,7 +30,7 @@ public static class Bills
     /// <summary>
     /// The quality a dish cooked within <see cref="FreshHours"/> of reaching the table adds, in percent.
     /// </summary>
-    public const int FreshBonus = 20;
+    public const int FreshBonus = 16;
 
     /// <summary>
     /// Game hours from cooking to table within which a dish is fresh.
@@ -43,15 +43,32 @@ public static class Bills
     public const int PerDecoration = 2, MostFromDecorations = 10;
 
     /// <summary>
-    /// What one guest's visit adds to and takes from its dish's quality, in percent.
+    /// What each dish on the menu after the first adds, in percent.
     /// </summary>
-    public readonly record struct Service(double ServeHours, bool Fresh, int Decorations, bool WaitedLong)
+    public const int PerMenuDish = 4;
+
+    /// <summary>
+    /// The quality lost by a guest who ordered a dish someone earlier in its group already ordered, in percent.
+    /// </summary>
+    public const int RepeatPenalty = 15;
+
+    /// <summary>
+    /// What one guest's visit adds to and takes from its dish's quality, in percent: <paramref name="MenuDishes"/> is how many dishes the menu
+    /// holds, <paramref name="Repeat"/> whether the guest's dish repeats one ordered earlier in its group.
+    /// </summary>
+    public readonly record struct Service(double ServeHours, bool Fresh, int Decorations, bool WaitedLong, int MenuDishes = 1, bool Repeat = false)
     {
         /// <summary>
         /// The percent these add to the recipe's own quality.
         /// </summary>
-        public int Percent => (Fresh ? FreshBonus : 0) + DecorationPercent(Decorations) - (WaitedLong ? SeatingPenalty : 0) - SlowPercent(ServeHours);
+        public int Percent => (Fresh ? FreshBonus : 0) + DecorationPercent(Decorations) - (WaitedLong ? SeatingPenalty : 0) - SlowPercent(ServeHours)
+            + MenuPercent(MenuDishes) - (Repeat ? RepeatPenalty : 0);
     }
+
+    /// <summary>
+    /// What a menu of <paramref name="dishes"/> adds, in percent: <see cref="PerMenuDish"/> for each dish after the first.
+    /// </summary>
+    public static int MenuPercent(int dishes) => Math.Max(0, dishes - 1) * PerMenuDish;
 
     /// <summary>
     /// The bill for a dish of <paramref name="worth"/> and recipe quality <paramref name="quality"/> (percent) under <paramref name="service"/>.
