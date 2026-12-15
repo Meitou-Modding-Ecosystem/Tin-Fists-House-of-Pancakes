@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.13.4",
+    "lines": [
+      "The Restaurant Stove is 20% bigger."
+    ]
+  },
+  {
     "version": "0.13.3",
     "lines": [
       "The Restaurant Stove holds much more: enough for a dish of nine of the largest ingredient, and ingredients stack five times as high in it."
