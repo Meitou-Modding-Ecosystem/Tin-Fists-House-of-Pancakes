@@ -63,7 +63,7 @@ these ids.
 | --- | --- | --- | --- |
 | Dish | `1-HouseOfPancakes.mod` | Foodcube (`43959-rebirth.mod`) | food made only by the stove, one per stack; each carries its recipe |
 | Restaurant Stove | `10-HouseOfPancakes.mod` | its own model, the Cooking Stove's (`1944-gamedata.base`) cost | an 8x8 store no hauler fills (`itemtype limit` BUILDING): only its cook puts ingredients in |
-| Serving Table | `11-HouseOfPancakes.mod` | Small Table (`3471-otto.mod`) | an 8x8 store for dishes only |
+| Serving Table | `11-HouseOfPancakes.mod` | Small Table (`3471-otto.mod`) | an 8x8 store no hauler fills; only cooks put dishes in |
 | Welcome Stand | `12-HouseOfPancakes.mod` | its own model (a menu board), the Shop Counter's (`3469-otto.mod`) cost | no storage; its window sets the Serving Menu |
 | Dining Table (2, 4, 6 seats) | `13-`, `14-`, `15-HouseOfPancakes.mod` | 2: its own model, Small Table's (`3471-otto.mod`) cost; Table (`3472-otto.mod`), Round table (`900-gamedata.base`) | the game's `table` function (`14498-gamedata.base`), no storage; guests sit round it |
 | Restaurant Stool, Sitting Box, Bench | `16-`, `17-`, `18-HouseOfPancakes.mod` | Stool (`3468-otto.mod`), Sitting Box (`16858-nodes_otto1.mod`), Bench (`3461-otto.mod`), their cost | the game seat's chair; only guests and squad meals sit on it, closed to idle sitters |
@@ -106,19 +106,21 @@ The stove's recipe is saved per building with the recipe book.
 The Restaurant Stove offers "Work as: Cook" (task type 5301). A cook cooks to order, else the stove's recipe on repeat (`Cooking/CookPlan.cs`),
 one errand at a time:
 
-1. A dish in hand goes to the base's nearest serving table with room.
+1. A dish in hand goes to the base's nearest serving table with room, else back into the stove.
 2. The recipe is the oldest guest order that the base's serving tables and stoves hold fewer dishes of than are ordered and whose ingredients
-   the base holds; with none, the stove's recipe. With neither, or no serving table with room, the cook does nothing.
-3. Otherwise the cook fetches the first ingredient the stove lacks from the base's nearest store holding it (as many as the recipe still needs)
+   the base holds; with none, the stove's recipe. With neither, the cook does nothing.
+3. When the stove has no room for the dish or the next ingredient, the cook takes the stove's oldest dish to the base's nearest serving table
+   with room. With no serving table with room, the cook does nothing.
+4. Otherwise the cook fetches the first ingredient the stove lacks from the base's nearest store holding it (as many as the recipe still needs)
    and puts it in the stove. It starts only when the stove, its hands and the stores hold the whole recipe between them.
-4. Once the stove holds the whole recipe, the cook cooks it for 10 game minutes under a "Cooking" bar, the stove's ingredients are used up and
-   the dish goes to a serving table.
+5. Once the stove holds the whole recipe, the cook cooks it for 10 game minutes under a "Cooking" bar, the stove's ingredients are used up and
+   the dish goes into the stove. No serving table is needed to cook: serving tables only take dishes when a stove fills up.
 
 The base is the stove's outpost; a stove in no outpost reaches 125 m. Stoves and serving tables are never fetched from.
 
 The stove's panel shows a Cook line under Cooking grid (`Cooks.Status`, worked out on each check): what its cook does (cooking, fetching an
-ingredient, taking a dish to a serving table) or why it does nothing (no cook given the job, no orders and no recipe, no serving table with
-room, short of an ingredient with how many the base's stores hold). "The cook has not started yet" means there is work but the cook is on
+ingredient, taking a dish to a serving table) or why it does nothing (no cook given the job, no orders and no recipe, a full stove and no
+serving table with room, short of an ingredient with how many the base's stores hold). "The cook has not started yet" means there is work but the cook is on
 something else.
 
 ## Dishes
@@ -198,7 +200,8 @@ one it was given at. A free server picks, in this order, an errand no other serv
 2. The bill, to a group whose guests have all eaten.
 3. Orders, from a seated group (the longest seated first). Once the server has stood there 5 seconds, each guest who has sat for its rolled
    10 to 30 seconds orders; when all have, the server walks to the base's nearest Restaurant Stove and calls the orders ("Order in! 2 ...").
-4. An ordered dish waiting on the base's serving tables or stoves, fetched into its hands (the oldest order first).
+4. An ordered dish waiting on the base's serving tables or stoves, fetched into its hands (the oldest order first): serving tables before
+   stoves, the oldest dish first.
 
 With nothing to do it stands in front of its table.
 
@@ -216,7 +219,7 @@ With nothing to do it stands in front of its table.
 An owned dining table's panel has an Eat here button (`Guests/Meals.cs`). The player's selected living people who are not at a meal already sit
 down there, as many as the table seats, while no guest group holds it:
 
-- Each needs a dish: the first it carries, else one on the base's serving tables beyond the number guests have ordered of that recipe. One without
+- Each needs a dish: the first it carries, else one in the base's serving tables, then its stoves, beyond the number guests have ordered of that recipe. One without
   is left out and the player is told.
 - They take the table's chairs no guest or diner holds, as guests do (Guests above), the rest floor seats clear of them. Guests are not seated
   at a table a meal holds, nor given its chairs.

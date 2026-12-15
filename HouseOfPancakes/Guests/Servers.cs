@@ -259,7 +259,8 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
     }
 
     /// <summary>
-    /// An ordered dish waiting in the base's serving tables or stoves, to fetch for the guest who ordered it; null for none.
+    /// An ordered dish waiting in the base's serving tables or stoves (serving tables first, the oldest dish first), to fetch for the guest who
+    /// ordered it; null for none.
     /// </summary>
     Errand? Fetch(World world, BuildSite table, IReadOnlySet<ulong> claimed)
     {
@@ -280,7 +281,7 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
         var guest = dining().Find(errand.Guest);
         if (guest?.Order is not { } key || world.Buildings.Find(errand.Site ?? "") is not { } site) return null;
         if (Goods.StoreOf(world, site) is not { } store || Goods.Carried(world, slot) is not { } carried) return null;
-        if (store.Items.Find(i => Dishes.KeyOf(i) == key) is not { } dish || dining().PartyOf(guest.Party) is not { Table: { } tableId }) return null;
+        if (Base.OldestOf(world, site, key) is not { } dish || dining().PartyOf(guest.Party) is not { Table: { } tableId }) return null;
         if (world.Buildings.Find(tableId) is not { } table) return null;
 
         store.Remove(dish);

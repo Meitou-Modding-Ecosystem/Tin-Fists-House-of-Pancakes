@@ -1,6 +1,7 @@
 using HouseOfPancakes.Records;
 using Meitou.Content;
 using Meitou.Data;
+using Meitou.Data.Gameplay.Construction;
 using Meitou.Data.World;
 using Meitou.Data.Fcs;
 
@@ -36,12 +37,15 @@ public sealed class RecordTests
     }
 
     [Fact]
-    public void The_serving_table_holds_dishes_only()
+    public void The_serving_table_is_an_eight_by_eight_store_no_hauler_fills()
     {
-        var table = Game().Find(Ids.ServingTable)!;
+        var game = Game();
+        var table = game.Find(Ids.ServingTable)!;
 
         Assert.True(table.Bools["has inventory"]);
-        Assert.Equal([Ids.Dish], table.GetReferences("limit inventory").Select(l => l.TargetStringId));
+        Assert.Equal((int)FcsRecordType.Building, table.Ints["itemtype limit"]);
+        Assert.Empty(table.GetReferences("limit inventory"));
+        Assert.Equal((8, 8), MachineData.StorageGrid(game, table));
     }
 
     [Fact]

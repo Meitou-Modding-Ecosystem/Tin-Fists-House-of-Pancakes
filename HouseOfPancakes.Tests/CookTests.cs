@@ -17,8 +17,9 @@ namespace HouseOfPancakes.Tests;
 
 /// <summary>
 /// The cook's errands (docs/house-of-pancakes.md "Cook") on the installed game's records: fetch a missing ingredient into the stove, cook once the
-/// stove holds the whole recipe, a guest's order before the stove's recipe, and nothing without a recipe, a serving table or the ingredient
-/// anywhere in the base. Skipped without an install.
+/// stove holds the whole recipe into the stove, with or without a serving table, a guest's order before the stove's recipe, a full stove's oldest
+/// dish to a serving table, servers' dishes from serving tables first and oldest first, and nothing without a recipe or the ingredient anywhere in
+/// the base. Skipped without an install.
 /// </summary>
 public sealed class CookTests
 {
@@ -82,13 +83,69 @@ public sealed class CookTests
     }
 
     [Fact]
-    public void Nothing_to_do_without_a_serving_table()
+    public void A_stove_cooks_without_a_serving_table_and_keeps_the_dish()
     {
         var rig = new Rig(table: false);
         rig.Stock(rig.Stove, rig.Bread, 1);
         rig.Stock(rig.Stove, rig.Meat, 1);
 
+        var leg = Assert.Single(rig.Plan()!);
+        Assert.True(leg.Done(rig.World, -1));
+
+        var larder = rig.World.Machines.Find(rig.Stove.Id)!.Storage!;
+        var dish = Assert.Single(larder.Items);
+        Assert.Equal(rig.Grid.Key, Dishes.KeyOf(dish));
+    }
+
+    [Fact]
+    public void A_full_stove_takes_its_oldest_dish_to_a_serving_table()
+    {
+        var rig = new Rig();
+        var oldest = rig.FillStove();
+
+        var legs = rig.Plan()!.ToList();
+
+        Assert.Equal([Base.FrontOf(rig.Stove, KitchenRecords.StoveFront), Base.FrontOf(rig.Table)], legs.Select(l => l.Point));
+        Assert.Equal("Taking a dish from the stove to a serving table", rig.Why());
+
+        Assert.Same(oldest, Dishes.Oldest(rig.World.Machines.Find(rig.Stove.Id)!.Storage!.Items));
+    }
+
+    [Fact]
+    public void A_full_stove_with_no_serving_table_says_so()
+    {
+        var rig = new Rig(table: false);
+        rig.FillStove();
+
         Assert.Null(rig.Plan());
+        Assert.Equal("The stove is full of dishes and no serving table has room", rig.Why());
+    }
+
+    [Fact]
+    public void Servers_take_from_serving_tables_first_and_the_oldest_dish_first()
+    {
+        var rig = new Rig();
+        rig.Dish(rig.Stove, 1);
+        var newer = rig.Dish(rig.Table, 5);
+        var older = rig.Dish(rig.Table, 3);
+
+        var first = Base.DishesOf(rig.World, rig.Table, rig.Grid.Key).First();
+
+        Assert.Equal(rig.Table.Id, first.Site.Id);
+        Assert.Same(older, first.Dish);
+        Assert.NotSame(newer, first.Dish);
+    }
+
+    [Fact]
+    public void Servers_take_from_the_stove_when_no_serving_table_holds_the_dish()
+    {
+        var rig = new Rig(table: false);
+        var dish = rig.Dish(rig.Stove, 1);
+
+        var only = Assert.Single(Base.DishesOf(rig.World, rig.Stove, rig.Grid.Key));
+
+        Assert.Equal(rig.Stove.Id, only.Site.Id);
+        Assert.Same(dish, only.Dish);
     }
 
     [Fact]
@@ -105,10 +162,6 @@ public sealed class CookTests
     public void The_cook_line_says_what_the_cook_does_or_why_it_does_nothing()
     {
         Assert.Equal("No orders and no recipe set on the stove", new Rig(recipe: false).Why());
-
-        var noTable = new Rig(table: false);
-        noTable.Stock(noTable.Stove, noTable.Bread, 1);
-        Assert.Equal("No serving table in this base has room", noTable.Why());
 
         var shortOf = new Rig();
         shortOf.Stock(shortOf.Store, shortOf.Bread, 5);
@@ -172,8 +225,41 @@ public sealed class CookTests
             Store = Site("store", StoreRecord(game), new Vector3(200, 0, 0));
             Table = Site("table", table ? Ids.ServingTable : StoreRecord(game), new Vector3(0, 0, 200));
 
-            var grid = new RecipeGrid([Bread, Meat, null, null, null, null, null, null, null]);
-            Kitchen.Inputs(World, recipe ? [new SetStoveRecipeCommand(Stove.Id, grid.Key) { Tick = 1 }] : []);
+            Grid = new RecipeGrid([Bread, Meat, null, null, null, null, null, null, null]);
+            Kitchen.Inputs(World, recipe ? [new SetStoveRecipeCommand(Stove.Id, Grid.Key) { Tick = 1 }] : []);
+        }
+
+        /// <summary>
+        /// The stove's recipe: bread beside raw meat.
+        /// </summary>
+        public RecipeGrid Grid { get; }
+
+        /// <summary>
+        /// A dish of the stove's recipe cooked at <paramref name="hour"/>, put in a piece's storage.
+        /// </summary>
+        public ItemInstance Dish(BuildSite site, double hour)
+        {
+            var dish = Dishes.Make(World, Grid, Kitchen.Catalogue)!;
+            Dishes.Stamp(dish, hour);
+            Assert.True(World.Machines.Find(site.Id)!.Storage!.Add(dish));
+            return dish;
+        }
+
+        /// <summary>
+        /// Fills the stove with dishes of its recipe, each cooked an hour after the last; the first (oldest).
+        /// </summary>
+        public ItemInstance FillStove()
+        {
+            var larder = World.Machines.Find(Stove.Id)!.Storage!;
+            ItemInstance? first = null;
+            for (int hour = 1; ; hour++)
+            {
+                var dish = Dishes.Make(World, Grid, Kitchen.Catalogue)!;
+                Dishes.Stamp(dish, hour);
+                if (!larder.Add(dish)) return first!;
+
+                first ??= dish;
+            }
         }
 
         /// <summary>

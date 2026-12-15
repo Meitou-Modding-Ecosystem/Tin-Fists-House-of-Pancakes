@@ -72,18 +72,28 @@ public static class Base
             .FirstOrDefault(site => Goods.StoreOf(world, site)?.HasRoomFor(dish) == true);
 
     /// <summary>
-    /// The base's serving tables and stoves holding a dish of the recipe <paramref name="key"/>, nearest first, with that dish.
+    /// The base's serving tables and stoves holding a dish of the recipe <paramref name="key"/>, each with its oldest such dish: serving tables
+    /// before stoves, older dishes first, then nearest first.
     /// </summary>
     public static IEnumerable<(BuildSite Site, ItemInstance Dish)> DishesOf(World world, BuildSite piece, string key)
     {
-        var holders = PiecesOf(world, piece)
-            .Where(p => p.Record is Ids.ServingTable or Ids.Stove)
-            .OrderBy(p => Flat(p.Position, piece.Position));
-        foreach (var site in holders)
+        var held = new List<(BuildSite Site, ItemInstance Dish)>();
+        foreach (var site in PiecesOf(world, piece).Where(p => p.Record is Ids.ServingTable or Ids.Stove))
         {
-            if (Goods.StoreOf(world, site)?.Items.Find(i => Dishes.KeyOf(i) == key) is { } dish) yield return (site, dish);
+            if (OldestOf(world, site, key) is { } dish) held.Add((site, dish));
         }
+
+        return held
+            .OrderBy(h => h.Site.Record == Ids.Stove)
+            .ThenBy(h => Dishes.Age(h.Dish))
+            .ThenBy(h => Flat(h.Site.Position, piece.Position));
     }
+
+    /// <summary>
+    /// The oldest dish of the recipe <paramref name="key"/> in a piece's store, or null.
+    /// </summary>
+    public static ItemInstance? OldestOf(World world, BuildSite site, string key) =>
+        Goods.StoreOf(world, site) is { } store ? Dishes.Oldest(store.Items.Where(i => Dishes.KeyOf(i) == key)) : null;
 
     /// <summary>
     /// How many dishes of the recipe <paramref name="key"/> the base's serving tables and stoves hold.

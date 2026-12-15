@@ -30,6 +30,16 @@ public static class Dishes
         double.TryParse(dish.TagOf(CookedTag), NumberStyles.Float, CultureInfo.InvariantCulture, out double hour) ? hour : double.NaN;
 
     /// <summary>
+    /// The oldest of some dishes (one with no cooking hour counts as oldest), or null for none.
+    /// </summary>
+    public static ItemInstance? Oldest(IEnumerable<ItemInstance> dishes) => dishes.MinBy(Age);
+
+    /// <summary>
+    /// A dish's cooking hour for putting dishes oldest first: one with no cooking hour sorts before all.
+    /// </summary>
+    public static double Age(ItemInstance dish) => CookedAt(dish) is var hour && double.IsNaN(hour) ? double.MinValue : hour;
+
+    /// <summary>
     /// A new dish of <paramref name="grid"/>, or null when the world has no item factory.
     /// </summary>
     public static ItemInstance? Make(World world, RecipeGrid grid, IngredientCatalogue catalogue)
