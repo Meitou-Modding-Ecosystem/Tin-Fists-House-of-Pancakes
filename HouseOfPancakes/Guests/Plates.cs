@@ -44,12 +44,15 @@ public static class Plates
     };
 
     /// <summary>
-    /// The look a dish of this shape is shown with: a bake the casserole, a salad or skewer the grilled meat, any other the rice bowl.
+    /// The look a dish of this shape is shown with: a bake the casserole, a salad or skewer the grilled meat, a toast or odd toast the cactus
+    /// jack flapjacks, a taco or odd taco the taco, any other the rice bowl.
     /// </summary>
     public static string LookOf(DishShape shape) => shape switch
     {
         DishShape.Bake => Ids.CasseroleLook,
         DishShape.Salad or DishShape.Skewer => Ids.GrilledMeatLook,
+        DishShape.Toast or DishShape.OddToast => Ids.CactusJackLook,
+        DishShape.Taco or DishShape.OddTaco => Ids.TacoLook,
         _ => Ids.RiceBowlLook,
     };
 
