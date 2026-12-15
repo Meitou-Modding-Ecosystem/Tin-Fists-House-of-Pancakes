@@ -261,7 +261,7 @@ public sealed class RecordTests
 
         Assert.Equal(3, nodes.Count);
         Assert.All(nodes, n => Assert.Equal(KitchenRecords.StoveFront, n.Position.Z));
-        Assert.Equal([-6f, 0f, 6f], nodes.Select(n => n.Position.X).Order());
+        Assert.Equal([-7.2f, 0f, 7.2f], nodes.Select(n => n.Position.X).Order());
         var node = game.Find(RecordKit.UseNode)!;
         Assert.True(node.GetBool("is node"));
         Assert.Equal(4, node.GetInt("node type"));

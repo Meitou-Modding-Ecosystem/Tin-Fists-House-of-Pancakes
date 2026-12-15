@@ -80,7 +80,7 @@ Own models (`Structures/`, docs/structures.md): `welcome-stand.glb` (block 0, bu
 `dish-casserole.glb`, `dish-grilled-meat.glb`, `dish-rice-bowl.glb`, `dish-cactus-jack.glb` and `dish-taco.glb` (blocks 5 to 9, `900500-` to
 `900900-`, 0.3 m long, the taco 0.2 m, no collision), imported into the deployed mod and unlocked by nothing on their own. A piece copies its model's building, keeping its stand-in's
 `construction` and `build materials`; where the data has no model (tests, tools reading the game alone) it copies the stand-in's look.
-The stove on its own model has three of the game's use nodes (`1183-gamedata.base`) 0.8 m in front of its centre, at its left, middle and
+The stove on its own model has three of the game's use nodes (`1183-gamedata.base`) 0.88 m in front of its centre, at its left, middle and
 right, so anyone using it (its store, a Use order) walks to the nearest one at the front; its cook stands at the middle one.
 The Welcome Stand on its own model has one, 0.9 m to the right of its painted front as guests face it and 0.2 m forward, facing out: its
 steward's post, where it stands beside the sign looking the way the sign does.

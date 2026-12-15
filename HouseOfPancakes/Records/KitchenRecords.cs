@@ -67,15 +67,15 @@ static class KitchenRecords
     public const float StoveStack = 5;
 
     /// <summary>
-    /// How far in front of its centre (local +Z) the stove's own model is worked from, in world units: its 0.63 m depth halved and half a metre
+    /// How far in front of its centre (local +Z) the stove's own model is worked from, in world units: its 0.76 m depth halved and half a metre
     /// more.
     /// </summary>
-    public const float StoveFront = 8;
+    public const float StoveFront = 8.8f;
 
     /// <summary>
-    /// Where along its 1.9 m front the stove's own model is worked from (local X), in world units: left, middle and right.
+    /// Where along its 2.3 m front the stove's own model is worked from (local X), in world units: left, middle and right.
     /// </summary>
-    static readonly float[] StoveSpots = [-6, 0, 6];
+    static readonly float[] StoveSpots = [-7.2f, 0, 7.2f];
 
     /// <summary>
     /// Where the Welcome stand's own model is worked from, in world units: beside its painted front, to the right as guests see it (local -X is
