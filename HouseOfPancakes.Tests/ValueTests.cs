@@ -24,15 +24,15 @@ public sealed class ValueTests
     }
 
     [Fact]
-    public void Three_greenfruit_give_five_per_cell_and_twenty_for_the_ingredient()
+    public void Three_greenfruit_give_four_per_cell_and_sixteen_for_the_ingredient()
     {
-        Assert.Equal(15 + 20, DishValue.Quality(Grid([Greenfruit, Greenfruit, Greenfruit], Empty, Empty), Catalogue));
+        Assert.Equal(12 + 16, DishValue.Quality(Grid([Greenfruit, Greenfruit, Greenfruit], Empty, Empty), Catalogue));
     }
 
     [Fact]
     public void Alcohol_in_food_adds_ten_but_not_in_a_drink()
     {
-        Assert.Equal(15 + 60 + 10, DishValue.Quality(Grid([Bread, Meat, Sake], Empty, Empty), Catalogue));
-        Assert.Equal(10 + 40, DishValue.Quality(Grid([Sake, Water, null], Empty, Empty), Catalogue));
+        Assert.Equal(12 + 48 + 10, DishValue.Quality(Grid([Bread, Meat, Sake], Empty, Empty), Catalogue));
+        Assert.Equal(8 + 32, DishValue.Quality(Grid([Sake, Water, null], Empty, Empty), Catalogue));
     }
 }

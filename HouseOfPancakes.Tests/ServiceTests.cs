@@ -21,7 +21,41 @@ public sealed class ServiceTests
         var service = new Bills.Service(1, Fresh: true, Decorations: 3, WaitedLong: false);
 
         Assert.Equal(Bills.FreshBonus + 3 * Bills.PerDecoration, service.Percent);
-        Assert.Equal(161, Bills.Bill(100, 35, service));
+        Assert.Equal(157, Bills.Bill(100, 35, service));
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 0)]
+    [InlineData(2, 4)]
+    [InlineData(6, 20)]
+    public void Each_dish_on_the_menu_after_the_first_adds_four(int dishes, int percent)
+    {
+        Assert.Equal(percent, Bills.MenuPercent(dishes));
+        Assert.Equal(percent - Bills.RepeatPenalty, new Bills.Service(0, false, 1, false, dishes, Repeat: true).Percent - Bills.PerDecoration);
+    }
+
+    [Fact]
+    public void A_group_orders_different_dishes_while_the_menu_has_them_and_a_repeat_pays_less()
+    {
+        var rig = new DiningRig();
+        var party = rig.Seated(3, rig.Site("four", Ids.Table4, new Vector3(100, 0, 0)));
+        rig.Menu.Offer(Pancake.Key, true);
+        rig.Menu.Offer(Stew.Key, true);
+        rig.Step();
+
+        Assert.True(rig.Dining.TakeOrders(rig.World, party, ServerThere(rig), rig.Menu, new PancakesSettings()));
+
+        var guests = rig.Members(party);
+        Assert.Equal([Pancake.Key, Stew.Key], guests.Take(2).Select(g => g.Order!).Order());
+        foreach (var guest in guests) Eat(rig, guest, RecipeGrid.FromKey(guest.Order!));
+        rig.Step();
+        rig.Dining.Settle(rig.World, party);
+
+        var bare = new Bills.Service(0, Fresh: true, Decorations: 0, WaitedLong: false, MenuDishes: 2);
+        long expected = guests.Sum(g => Bills.Bill(DishValue.Worth(RecipeGrid.FromKey(g.Order!), Catalogue),
+            DishValue.Quality(RecipeGrid.FromKey(g.Order!), Catalogue), bare with { Repeat = g.Place == 2 }));
+        Assert.Equal(expected, rig.World.Player.Money);
     }
 
     [Theory]
@@ -169,8 +203,9 @@ public sealed class ServiceTests
         rig.Dining.Settle(rig.World, party);
 
         var decorated = new Bills.Service(0, Fresh: true, Decorations: 1, WaitedLong: false);
-        long each = Bills.Bill(DishValue.Worth(Pancake, Catalogue), DishValue.Quality(Pancake, Catalogue), decorated);
-        Assert.Equal(2 * each, rig.World.Player.Money);
+        long first = Bills.Bill(DishValue.Worth(Pancake, Catalogue), DishValue.Quality(Pancake, Catalogue), decorated);
+        long repeat = Bills.Bill(DishValue.Worth(Pancake, Catalogue), DishValue.Quality(Pancake, Catalogue), decorated with { Repeat = true });
+        Assert.Equal(first + repeat, rig.World.Player.Money);
     }
 
     [Fact]

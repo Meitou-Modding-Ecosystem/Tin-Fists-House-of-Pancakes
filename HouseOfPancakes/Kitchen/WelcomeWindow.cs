@@ -41,7 +41,7 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     /// <summary>
     /// The Dish shapes button's width.
     /// </summary>
-    const float ShapesButton = 110;
+    const float ShapesButton = 100;
 
     /// <summary>
     /// The room a scroll list keeps on its right for its scroll bar.
@@ -118,9 +118,14 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     bool _shapes;
 
     /// <summary>
+    /// Whether the Tips help is open.
+    /// </summary>
+    bool _tips;
+
+    /// <summary>
     /// The registered action keys.
     /// </summary>
-    sealed record Keys(string Close, string InBase, string Approve, string Count, string Check, string Offer, string Hours, string Shapes);
+    sealed record Keys(string Close, string InBase, string Approve, string Count, string Check, string Offer, string Hours, string Shapes, string Tips);
 
     /// <inheritdoc />
     public string Id => HouseOfPancakesMod.Id + ".welcome";
@@ -149,7 +154,8 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
             registration.RegisterAction("welcome-check", _ => Check()),
             registration.RegisterAction("welcome-offer", Offer),
             registration.RegisterAction("welcome-hours", Hours),
-            registration.RegisterAction("welcome-shapes", _ => _shapes = !_shapes));
+            registration.RegisterAction("welcome-shapes", _ => (_shapes, _tips) = (!_shapes, false)),
+            registration.RegisterAction("welcome-tips", _ => (_tips, _shapes) = (!_tips, false)));
 
         registration.AddBuildingActions(Lines);
         string control = registration.RegisterControl("welcome", Window);
@@ -174,6 +180,7 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     {
         _stand = site;
         _shapes = false;
+        _tips = false;
         _grid.Reset();
     }
 
@@ -280,6 +287,7 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
         MenuStrip(window, kitchen);
         if (_grid.Question(kitchen, _width, _height) is { } question) window.Children.Add(question);
         if (_shapes) window.Children.Add(ShapeGuide.Box(_parts, frame, _width, _height, _keys.Shapes));
+        if (_tips) window.Children.Add(TipGuide.Box(_parts, frame, _width, _height, _keys.Tips));
         return window;
     }
 
@@ -378,7 +386,10 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     {
         var (left, width) = ResultsColumn();
         float top = Margin + UiParts.Line + Gap;
-        window.Children.Add(_parts.Text($"Recipes found: {_found.Count}", _parts.Styles.Text, left, top, width - ShapesButton - Gap));
+        float buttons = 2 * ShapesButton + Gap;
+        window.Children.Add(_parts.Text($"Found: {_found.Count}", _parts.Styles.Text, left, top, Math.Max(width - buttons - Gap, 0)));
+        window.Children.Add(_parts.Press("Tips", _keys.Tips, "", left + width - buttons, top, ShapesButton,
+            tooltip: "What guests pay, and the menu's rules."));
         window.Children.Add(_parts.Press("Dish shapes", _keys.Shapes, "", left + width - ShapesButton, top, ShapesButton,
             tooltip: "How a grid's shape names its dish."));
         var list = _parts.Scroll("found", left, top + UiParts.Line + Gap, width, height);
@@ -391,7 +402,7 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
             string shown = UiParts.Fit(_frame, caption, bar - 2 * UiParts.TextInset);
             var button = _parts.Press(shown, _grid.LoadAction, key, AfterSwitch, 0, bar, UiParts.Line - 4, _parts.Styles.ListButton,
                 tooltip: caption);
-            list.Children.Add(Row(Toggle(menu.Contains(key), "Menu", "Add", _keys.Offer, key), button, width));
+            list.Children.Add(Row(MenuSwitch(kitchen, key), button, width));
         }
 
         if (_found.Count == 0) list.Children.Add(_parts.Text(_foundNote, _parts.Styles.Hint, 0, 0, width - ScrollBar));
@@ -453,8 +464,24 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     /// <summary>
     /// A switch button showing its state.
     /// </summary>
-    UiNode Toggle(bool on, string onCaption, string offCaption, string action, string argument) =>
-        _parts.Press(on ? onCaption : offCaption, action, argument, 0, 0, Switch, UiParts.Line - 4, on ? _parts.Styles.Chosen : null);
+    UiNode Toggle(bool on, string onCaption, string offCaption, string action, string argument, bool enabled = true, string tooltip = "") =>
+        _parts.Press(on ? onCaption : offCaption, action, argument, 0, 0, Switch, UiParts.Line - 4, on ? _parts.Styles.Chosen : null, enabled,
+            tooltip);
+
+    /// <summary>
+    /// A found recipe's menu switch: off while the menu already holds a dish of its shape, saying which.
+    /// </summary>
+    UiNode MenuSwitch(PancakesSystem kitchen, string key)
+    {
+        var menu = kitchen.View.Menu.Dishes;
+        if (menu.Contains(key)) return Toggle(true, "Menu", "Add", _keys.Offer, key);
+        if (ServingMenu.SameShape(menu, key, kitchen.Catalogue) is not { } same)
+            return Toggle(false, "Menu", "Add", _keys.Offer, key, tooltip: "Put this dish on the menu.");
+
+        string shape = ShapeGuide.TitleOf(DishShapes.Of(RecipeGrid.FromKey(key), kitchen.Catalogue)).ToLowerInvariant();
+        string other = GridDesigner.ShownName(kitchen, RecipeGrid.FromKey(same));
+        return Toggle(false, "Menu", "Add", _keys.Offer, key, false, $"The menu already has a {shape}: {other}. Each dish needs its own shape.");
+    }
 
     #endregion
 }

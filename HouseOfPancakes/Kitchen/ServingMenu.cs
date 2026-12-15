@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using HouseOfPancakes.Recipes;
 using Meitou.Simulation;
 
 namespace HouseOfPancakes.Kitchen;
@@ -13,6 +14,11 @@ public sealed class ServingMenu
     /// The most dishes the menu holds.
     /// </summary>
     public const int MaxDishes = 6;
+
+    /// <summary>
+    /// The fewest dishes the menu needs before guests come.
+    /// </summary>
+    public const int MinDishes = 2;
 
     /// <summary>
     /// A day's hours.
@@ -99,6 +105,17 @@ public sealed class ServingMenu
 
         _dishes.Add(key);
         return true;
+    }
+
+    /// <summary>
+    /// The dish of <paramref name="dishes"/> (other than <paramref name="key"/>) of the same shape as <paramref name="key"/>; null for none. The menu
+    /// holds one dish of each shape.
+    /// </summary>
+    public static string? SameShape(IEnumerable<string> dishes, string key, IngredientCatalogue catalogue)
+    {
+        var grid = RecipeGrid.FromKey(key);
+        var shape = DishShapes.Of(grid, catalogue);
+        return dishes.FirstOrDefault(d => d != grid.Key && DishShapes.Of(RecipeGrid.FromKey(d), catalogue) == shape);
     }
 
     /// <summary>

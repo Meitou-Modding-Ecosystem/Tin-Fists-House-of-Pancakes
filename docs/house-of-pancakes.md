@@ -134,10 +134,12 @@ An owned Welcome Stand's panel has a Serving Menu button. Its window (`Kitchen/W
 - Centre: the grid as on the stove, but a right click on an empty cell marks it X (kept empty by the search). Check Recipes lists the best X
   recipes of the approved ingredients (Check Recipes, above), filled cells fixed and X cells left out.
 - Right: the found recipes with their service quality, each name at its bar's left and cut with three dots where too long (its tooltip shows
-  the whole); a click loads one into the grid, its switch puts it on the menu.
+  the whole); a click loads one into the grid, its switch puts it on the menu. The menu holds one dish of each shape (Names below): a
+  recipe whose shape it already holds cannot be added, its switch saying which dish has that shape.
 - Dish shapes (beside the found recipes' count) opens a help over the window (`Kitchen/ShapeGuide.cs`): every shape of Names below drawn as a
-  small grid of starch, food and liquid cells, with its rule and the words its dishes are named with.
-- Bottom: the menu's dishes (at most 6), each with its ingredients in three rows and a Take off button.
+  small grid of starch, food and liquid cells, with its rule and the words its dishes are named with. Tips, beside it, opens a help with the
+  menu's rules and every quality number of Bills and Value below (`Kitchen/TipGuide.cs`, read from the rules' own constants).
+- Bottom: the menu's dishes (at least 2 for guests to come, at most 6), each with its ingredients in three rows and a Take off button.
 
 ## Dining tables
 
@@ -151,7 +153,7 @@ tables within 100 m of the stand that no group holds and that seat it, the one w
 Guest groups (`Guests/Dining.cs`) are the kinds Bathhouse sends: drifters, traders, bounty hunters and Shek, whichever are at peace with the
 player. Until the reputation milestone every kind may come.
 
-- A group sets out when the restaurant is open, the menu holds a dish, a Welcome stand has a dining table within 100 m, no pause is on, fewer
+- A group sets out when the restaurant is open, the menu holds at least 2 dishes, a Welcome stand has a dining table within 100 m, no pause is on, fewer
   than *Most guest groups at once* (setting, 2) are out, and the open hours shared by the stand's groups a day have passed since the last
   (4 a day open all day: one every 6 hours).
 - Its size is rolled from 2 up to the menu's largest group and the stand's largest table. It spawns 80 to 150 m away as a held platoon and walks
@@ -192,7 +194,7 @@ With nothing to do it stands in front of its table.
 
 ## Service
 
-- A guest orders a dish picked at random from the Serving Menu, says it in a speech bubble and, with *Show orders on screen* (setting, on), the
+- A guest orders a dish picked at random from the Serving Menu, among those nobody in its group has ordered while there are any, says it in a speech bubble and, with *Show orders on screen* (setting, on), the
   order shows as a notice. The stove's window lists recipes ordered.
 - The guest's status box says what it waits for (a table, a server, the dish, the bill); the table's panel lists each order with its hours.
 - A guest served the dish it ordered eats for 10 to 30 seconds, then waits for the bill. A dish cooked within 4 game hours of reaching the table
@@ -225,7 +227,9 @@ A guest pays its dish's worth x (1 + (the recipe's service quality + the service
 | No decoration within 100 m of the table | -20 |
 | Each decoration within 100 m | +2, at most +10 |
 | Seated more than 1 hour after reaching the stand | -20 |
-| Fresh | +20 |
+| Fresh | +16 |
+| Each dish on the Serving Menu after the first | +4 |
+| A dish a guest placed earlier in the group already ordered | -15 |
 
 Decorations (`Guests/Decorations.cs`) are Bathhouse's (every piece of its build menu whose text starts "Decoration:"), counted by record id when
 it loads, and every building unlocked by a research project named "Interior Decorating Items and Houseplants" (any case) in the loaded data:
@@ -238,7 +242,7 @@ the same research's unlocks.
 | --- | --- |
 | Worth | ingredients' worth x (1 + 2% x cooking hours); cooking takes a flat 10 game minutes. Guests pay the full worth, not a trader's sale price, and the tip is the only markup |
 | Nutrition | the ingredients' summed |
-| Service quality | +5% per cell used, +20% per different ingredient, +10% for alcohol in a dish that is not a drink |
+| Service quality | +4% per cell used, +16% per different ingredient, +10% for alcohol in a dish that is not a drink |
 
 ## Check Recipes
 
