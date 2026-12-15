@@ -64,7 +64,7 @@ these ids.
 | Dish | `1-HouseOfPancakes.mod` | Foodcube (`43959-rebirth.mod`) | food made only by the stove, one per stack; each carries its recipe |
 | Restaurant Stove | `10-HouseOfPancakes.mod` | its own model, the Cooking Stove's (`1944-gamedata.base`) cost | an 8x8 store no hauler fills (`itemtype limit` BUILDING): only its cook puts ingredients in |
 | Serving Table | `11-HouseOfPancakes.mod` | its own model, Small Table's (`3471-otto.mod`) cost | an 8x8 store no hauler fills; only cooks put dishes in. `upgrades to` the next row |
-| Serving Table with Heat Lamp | `19-HouseOfPancakes.mod` | its own model, Small Table's cost plus 1 Electrical Components (`42164-gamedata.base`), 1 Iron Plates (`42159-gamedata.base`), 2 Copper Alloy Plates (`42160-gamedata.base`) | the Serving Table's store; dishes in it stay fresh twice as long (Heat lamps below) |
+| Serving Table with Heat Lamp | `19-HouseOfPancakes.mod` | its own model, Small Table's cost plus 1 Electrical Components (`42164-gamedata.base`), 1 Iron Plates (`42159-gamedata.base`), 2 Copper Alloy Plates (`42160-gamedata.base`) | the Serving Table's store, a power consumer drawing 5 (`power output` -5); dishes in it stay fresh twice as long while powered (Heat lamps below) |
 | Welcome Stand | `12-HouseOfPancakes.mod` | its own model (a menu board), the Shop Counter's (`3469-otto.mod`) cost | no storage; its window sets the Serving Menu |
 | Dining Table (2, 4, 6 seats) | `13-`, `14-`, `15-HouseOfPancakes.mod` | 2: its own model, Small Table's (`3471-otto.mod`) cost; Table (`3472-otto.mod`), Round table (`900-gamedata.base`) | the game's `table` function (`14498-gamedata.base`), no storage; guests sit round it |
 | Restaurant Stool, Sitting Box, Bench | `16-`, `17-`, `18-HouseOfPancakes.mod` | Stool (`3468-otto.mod`), Sitting Box (`16858-nodes_otto1.mod`), Bench (`3461-otto.mod`), their cost | the game seat's chair; only guests and squad meals sit on it, closed to idle sitters |
@@ -96,9 +96,10 @@ First research bench projects, paid in Books like the game's own Cooking (`Recor
 ## Heat lamps
 
 A Serving Table upgrades in place to a Serving Table with Heat Lamp once Heat Lamps is researched (the game's upgrade: same building, the lamp's
-goods owed; dishes in it stay). On each check (`Cooking/HeatLamps.cs`) every dish in a finished one gains the game hours since the last check
-in the tag `house.of.pancakes.warm`; freshness counts from the cooking hour plus half those hours, so a dish kept under the lamp stays fresh
-twice as long. Servers and cooks take the stalest dish first by the same count. The lamp needs no power.
+goods owed; dishes in it stay). It draws 5 power. On each check (`Cooking/HeatLamps.cs`) every dish in a finished one gains the game hours since
+the last check times the lamp's power share (none while it has no power or is switched off) in the tag `house.of.pancakes.warm`; freshness
+counts from the cooking hour plus half those hours, so a dish kept under a powered lamp stays fresh twice as long. Servers and cooks take the
+stalest dish first by the same count.
 
 ## Cooking grid
 

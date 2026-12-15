@@ -31,6 +31,11 @@ static class KitchenRecords
     static readonly (string Item, int Count)[] HeatLampCost = [("42164-gamedata.base", 1), ("42159-gamedata.base", 1), ("42160-gamedata.base", 2)];
 
     /// <summary>
+    /// The heat lamp's power draw (the owner's number), as the game's negative <c>power output</c> of a consumer.
+    /// </summary>
+    public const int HeatLampPower = 5;
+
+    /// <summary>
     /// The game's Resource storage functionality: a store limited by <c>limit inventory</c> or <c>itemtype limit</c>.
     /// </summary>
     const string ResourceStorage = "1518-gamedata.base";
@@ -128,15 +133,16 @@ static class KitchenRecords
 
     /// <summary>
     /// The serving table with a heat lamp: the serving table's store on its own model (with the lamp), costing the serving table's goods and
-    /// the lamp's (<see cref="HeatLampCost"/>), so upgrading a serving table owes only the lamp.
+    /// the lamp's (<see cref="HeatLampCost"/>), so upgrading a serving table owes only the lamp, and drawing <see cref="HeatLampPower"/>.
     /// </summary>
     static FcsRecord HeatedServingTable(GameDatabase game)
     {
         var record = TableOf(game, Ids.HeatedServingTableLook, Ids.HeatedServingTable, "Serving Table with Heat Lamp");
         if (!record.References.TryGetValue("construction", out var cost)) record.References["construction"] = cost = [];
         foreach (var (item, count) in HeatLampCost) cost.Add(new FcsReference(item, count, 0, 0));
+        record.Ints["power output"] = -HeatLampPower;
 
-        RecordKit.Listed(record, "A serving table under a heat lamp. Dishes kept here stay fresh twice as long. Holds dishes only.");
+        RecordKit.Listed(record, "A serving table under a heat lamp. While it has power, dishes kept here stay fresh twice as long. Holds dishes only.");
         return record;
     }
 

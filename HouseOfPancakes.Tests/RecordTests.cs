@@ -123,6 +123,8 @@ public sealed class RecordTests
         Assert.Equal([("42164-gamedata.base", 1), ("42159-gamedata.base", 1), ("42160-gamedata.base", 2)], added);
         Assert.Equal((8, 8), MachineData.StorageGrid(game, heated));
         Assert.Equal((int)FcsRecordType.Building, heated.Ints["itemtype limit"]);
+        Assert.Equal(-5, heated.Ints["power output"]);
+        Assert.Equal(0, table.Ints.GetValueOrDefault("power output"));
     }
 
     [Theory]

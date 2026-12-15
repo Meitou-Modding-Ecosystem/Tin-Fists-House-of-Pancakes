@@ -203,6 +203,7 @@ public sealed class CookTests
     {
         var rig = new Rig(heated: true);
         var dish = rig.Dish(rig.Table, 1);
+        rig.Powered(rig.Table, 1);
         var lamps = new HeatLamps();
 
         rig.World.GameHours = 2;
@@ -215,10 +216,29 @@ public sealed class CookTests
     }
 
     [Fact]
+    public void A_heat_lamp_warms_by_its_power_share_and_not_at_all_without_power()
+    {
+        var rig = new Rig(heated: true);
+        var dish = rig.Dish(rig.Table, 1);
+        var lamps = new HeatLamps();
+        lamps.Step(rig.World);
+
+        rig.World.GameHours += 2;
+        lamps.Step(rig.World);
+        Assert.Equal(0, Dishes.WarmHours(dish));
+
+        rig.Powered(rig.Table, 0.5f);
+        rig.World.GameHours += 2;
+        lamps.Step(rig.World);
+        Assert.Equal(1, Dishes.WarmHours(dish), 6);
+    }
+
+    [Fact]
     public void A_plain_serving_table_warms_nothing()
     {
         var rig = new Rig();
         var dish = rig.Dish(rig.Table, 1);
+        rig.Powered(rig.Table, 1);
         var lamps = new HeatLamps();
 
         lamps.Step(rig.World);
@@ -273,6 +293,16 @@ public sealed class CookTests
             Dishes.Stamp(dish, hour);
             Assert.True(World.Machines.Find(site.Id)!.Storage!.Add(dish));
             return dish;
+        }
+
+        /// <summary>
+        /// Gives a piece's machine power at <paramref name="share"/> of its draw, as the game's power frame would.
+        /// </summary>
+        public void Powered(BuildSite site, float share)
+        {
+            var machine = World.Machines.Find(site.Id)!;
+            machine.HasPower = true;
+            machine.Power = share;
         }
 
         /// <summary>
