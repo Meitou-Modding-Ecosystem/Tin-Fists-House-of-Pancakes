@@ -102,6 +102,39 @@ public sealed class CookTests
     }
 
     [Fact]
+    public void The_cook_line_says_what_the_cook_does_or_why_it_does_nothing()
+    {
+        Assert.Equal("No orders and no recipe set on the stove", new Rig(recipe: false).Why());
+
+        var noTable = new Rig(table: false);
+        noTable.Stock(noTable.Stove, noTable.Bread, 1);
+        Assert.Equal("No serving table in this base has room", noTable.Why());
+
+        var shortOf = new Rig();
+        shortOf.Stock(shortOf.Store, shortOf.Bread, 5);
+        Assert.StartsWith("Short of Raw Meat for ", shortOf.Why(), StringComparison.Ordinal);
+        Assert.EndsWith(": 0 of 1 in the base's stores", shortOf.Why(), StringComparison.Ordinal);
+
+        var fetching = new Rig();
+        fetching.Stock(fetching.Store, fetching.Bread, 5);
+        fetching.Stock(fetching.Store, fetching.Meat, 5);
+        Assert.StartsWith("Fetching Bread for ", fetching.Why(), StringComparison.Ordinal);
+
+        var cooking = new Rig();
+        cooking.Stock(cooking.Stove, cooking.Bread, 1);
+        cooking.Stock(cooking.Stove, cooking.Meat, 1);
+        Assert.StartsWith("Cooking ", cooking.Why(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_stove_with_no_cook_says_so()
+    {
+        var rig = new Rig();
+
+        Assert.Equal("No cook. Pick Work as: Cook on the stove", rig.Kitchen.CookJobs.Status(rig.World, rig.Stove));
+    }
+
+    [Fact]
     public void A_store_in_another_outpost_is_not_used()
     {
         var rig = new Rig();
@@ -161,6 +194,11 @@ public sealed class CookTests
         /// The cook's plan at the stove (no cook spawned: nothing carried).
         /// </summary>
         public Queue<Leg>? Plan() => new CookPlan(Kitchen).Plan(World, -1, Stove);
+
+        /// <summary>
+        /// The stove's Cook line for a cook carrying nothing.
+        /// </summary>
+        public string Why() => new CookPlan(Kitchen).Decide(World, -1, Stove).Why;
 
         /// <summary>
         /// Puts units of an item in a piece's storage.

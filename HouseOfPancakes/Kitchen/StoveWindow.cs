@@ -29,6 +29,11 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
     /// </summary>
     const float ListWidth = 250, Cell = 112;
 
+    /// <summary>
+    /// The most characters of the Cook line on its panel button; the whole line is its tooltip.
+    /// </summary>
+    const int CookLineChars = 40;
+
     #endregion
 
     #region State
@@ -83,14 +88,18 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
     }
 
     /// <summary>
-    /// The stove's panel button that opens the window.
+    /// The stove's panel buttons: one opens the window, and its Cook line (what the cook does, or why it does nothing) opens it too.
     /// </summary>
     IEnumerable<UiBuildingAction> Lines(UiBuildingContext context)
     {
         var building = context.Building;
         if (!building.Owned || building.Record != Ids.Stove || building.SiteId is not { } site) return [];
 
-        return [new UiBuildingAction("Cooking grid", "Set the dish this stove's cook makes.", () => Open(site, building.Name))];
+        var open = new UiBuildingAction("Cooking grid", "Set the dish this stove's cook makes.", () => Open(site, building.Name));
+        if (system()?.View.CookLines.GetValueOrDefault(site) is not { } why) return [open];
+
+        string line = "Cook: " + why;
+        return [open, new UiBuildingAction(UiParts.Cut(line, CookLineChars), line, () => Open(site, building.Name))];
     }
 
     /// <summary>

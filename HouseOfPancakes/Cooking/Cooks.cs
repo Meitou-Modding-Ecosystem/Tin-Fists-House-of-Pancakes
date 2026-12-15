@@ -3,6 +3,7 @@ using Meitou.Data.Gameplay.Ai;
 using Meitou.Simulation;
 using Meitou.Simulation.Ai;
 using Meitou.Simulation.Movement;
+using Meitou.Simulation.Construction;
 using Meitou.Simulation.Production;
 
 namespace HouseOfPancakes.Cooking;
@@ -199,9 +200,38 @@ public sealed class Cooks(CookPlan plans) : IJobSource
     #region Reading
 
     /// <summary>
+    /// What the stove's cook does, or why it does nothing, for the stove's panel: the first cook working it, else the first given the job there.
+    /// </summary>
+    public string Status(World world, BuildSite stove)
+    {
+        var cooks = CooksAt(world, stove.Id).ToList();
+        if (cooks.Count == 0) return "No cook. Pick Work as: Cook on the stove";
+
+        foreach (int slot in cooks)
+        {
+            if (_errands.ContainsKey(world.Characters.IdOf(slot))) return plans.Decide(world, slot, stove).Why;
+        }
+
+        var (legs, why) = plans.Decide(world, cooks[0], stove);
+        return legs is null ? why : why + ". The cook has not started yet";
+    }
+
+    /// <summary>
+    /// The slots of the characters given the Cook job at the stove.
+    /// </summary>
+    static IEnumerable<int> CooksAt(World world, string stove)
+    {
+        for (int slot = 0; slot < world.Characters.HighWater; slot++)
+        {
+            if (world.Characters.Cold(slot)?.Jobs is not { } jobs) continue;
+            if (jobs.Any(job => job is { Site: { } site } && job.Type == Type && site == stove)) yield return slot;
+        }
+    }
+
+    /// <summary>
     /// The stove of the cook's job <paramref name="k"/>, built and standing; null for another job.
     /// </summary>
-    static Meitou.Simulation.Construction.BuildSite? StoveOf(World world, int slot, int k)
+    static BuildSite? StoveOf(World world, int slot, int k)
     {
         if (world.Characters.Cold(slot)?.Jobs is not { } jobs || (uint)k >= (uint)jobs.Count) return null;
         if (jobs[k] is not { Site: { } site } job || job.Type != Type) return null;
