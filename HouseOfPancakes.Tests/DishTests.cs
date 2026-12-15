@@ -56,6 +56,32 @@ public sealed class DishTests
     }
 
     [Fact]
+    public void Every_dish_kind_keeps_its_recipe()
+    {
+        foreach (var kind in DishKinds.All)
+        {
+            var dish = new ItemInstance { Record = kind.Record };
+            Dishes.Mark(dish, Toast, Kitchen.Catalogue);
+
+            Assert.Equal(Toast.Key, Dishes.KeyOf(dish));
+            Assert.True(Dishes.IsDish(dish));
+        }
+    }
+
+    [Theory]
+    [InlineData(DishShape.Bake, Ids.CasseroleDish)]
+    [InlineData(DishShape.Salad, Ids.GrilledMeatDish)]
+    [InlineData(DishShape.Skewer, Ids.GrilledMeatDish)]
+    [InlineData(DishShape.Toast, Ids.FlapjackDish)]
+    [InlineData(DishShape.OddToast, Ids.FlapjackDish)]
+    [InlineData(DishShape.Taco, Ids.TacoDish)]
+    [InlineData(DishShape.OddTaco, Ids.TacoDish)]
+    [InlineData(DishShape.Soup, Ids.Dish)]
+    [InlineData(DishShape.Calzone, Ids.Dish)]
+    public void A_dish_shape_picks_its_dish_record_and_shapes_without_one_stay_the_rice_bowl(DishShape shape, string record) =>
+        Assert.Equal(record, DishKinds.Of(shape).Record);
+
+    [Fact]
     public void A_dish_is_priced_from_its_recipe_worth()
     {
         var system = new PancakesSystem(Kitchen.Catalogue, dishBase: 100);

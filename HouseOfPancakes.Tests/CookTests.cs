@@ -24,6 +24,20 @@ namespace HouseOfPancakes.Tests;
 public sealed class CookTests
 {
     [Fact]
+    public void A_cooked_dish_is_the_kind_its_shape_shows()
+    {
+        var rig = new Rig();
+        string bread = rig.Bread, meat = rig.Meat;
+        var taco = new RecipeGrid([bread, null, bread, bread, meat, bread, bread, bread, bread]);
+
+        var dish = Dishes.Make(rig.World, taco, rig.Kitchen.Catalogue)!;
+
+        Assert.Equal(DishShape.Taco, DishShapes.Of(taco, rig.Kitchen.Catalogue));
+        Assert.Equal(Ids.TacoDish, dish.Record);
+        Assert.Equal(taco.Key, Dishes.KeyOf(dish));
+    }
+
+    [Fact]
     public void A_missing_ingredient_is_fetched_from_a_store_into_the_stove()
     {
         var rig = new Rig();

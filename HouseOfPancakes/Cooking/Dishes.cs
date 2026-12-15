@@ -78,7 +78,7 @@ public static class Dishes
     /// </summary>
     public static ItemInstance? Make(World world, RecipeGrid grid, IngredientCatalogue catalogue)
     {
-        if (Goods.Make(world, Ids.Dish) is not { } dish) return null;
+        if (Goods.Make(world, DishKinds.Of(DishShapes.Of(grid, catalogue)).Record) is not { } dish) return null;
 
         Mark(dish, grid, catalogue);
         return dish;
@@ -99,10 +99,10 @@ public static class Dishes
     /// The recipe key of a dish, or null for any other item.
     /// </summary>
     public static string? KeyOf(ItemInstance item) =>
-        item.Record == Ids.Dish && item.TagOf(HouseOfPancakesMod.Id) is { Length: > 0 } key ? key : null;
+        DishKinds.IsDish(item.Record) && item.TagOf(HouseOfPancakesMod.Id) is { Length: > 0 } key ? key : null;
 
     /// <summary>
     /// Whether an item is a dish (of any recipe).
     /// </summary>
-    public static bool IsDish(ItemInstance item) => item.Record == Ids.Dish;
+    public static bool IsDish(ItemInstance item) => DishKinds.IsDish(item.Record);
 }

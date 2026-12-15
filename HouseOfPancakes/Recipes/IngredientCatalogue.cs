@@ -1,4 +1,6 @@
 using System.Text.RegularExpressions;
+using HouseOfPancakes.Cooking;
+using HouseOfPancakes.Records;
 using Meitou.Data;
 using Meitou.Data.Fcs;
 using Meitou.Data.Gameplay;
@@ -60,7 +62,8 @@ public sealed partial class IngredientCatalogue
     #region From the game data
 
     /// <summary>
-    /// The ingredients of the merged data.
+    /// The ingredients of the merged data. The dish kinds of their own (<see cref="DishKinds"/>) are left out, so the plain Dish stays the one dish
+    /// a grid takes, as before they were added.
     /// </summary>
     public static IngredientCatalogue From(GameDatabase db)
     {
@@ -72,6 +75,8 @@ public sealed partial class IngredientCatalogue
         var found = new List<Ingredient>();
         foreach (var record in items)
         {
+            if (DishKinds.IsDish(record.StringId) && record.StringId != Ids.Dish) continue;
+
             var candidate = CandidateOf(record, madeFrom.Contains(record.StringId));
             if (!Includes(candidate)) continue;
 

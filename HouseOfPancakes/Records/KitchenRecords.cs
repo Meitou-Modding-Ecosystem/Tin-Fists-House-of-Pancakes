@@ -1,4 +1,5 @@
 using System.Numerics;
+using HouseOfPancakes.Cooking;
 using HouseOfPancakes.Recipes;
 using Meitou.Data;
 using Meitou.Data.Fcs;
@@ -62,6 +63,11 @@ static class KitchenRecords
     const int StoveMinimum = 8;
 
     /// <summary>
+    /// The mod's folder under the game's mods folder, which item icon paths name.
+    /// </summary>
+    public const string ModFolder = "HouseOfPancakes";
+
+    /// <summary>
     /// The stove's <c>stackable bonus mult</c>: inside it each ingredient stacks five times as high as it does elsewhere.
     /// </summary>
     public const float StoveStack = 5;
@@ -92,16 +98,19 @@ static class KitchenRecords
     /// The dish, the stove, the serving table and its heat lamp upgrade.
     /// </summary>
     public static IEnumerable<FcsRecord> Build(GameDatabase game) =>
-        [Dish(game), Stove(game), ServingTable(game), HeatedServingTable(game), WelcomeStand(game)];
+        [.. DishKinds.All.Select(kind => Dish(game, kind)), Stove(game), ServingTable(game), HeatedServingTable(game), WelcomeStand(game)];
 
     /// <summary>
-    /// The dish: the Foodcube's look and fields, food, made by no game recipe (only the stove makes it), one per stack since each carries its
-    /// recipe.
+    /// A dish of a kind: the Foodcube's look and fields, food, made by no game recipe (only the stove makes it), one per stack since each carries
+    /// its recipe, with the kind's own icon (made by tools/make-icons.py) in place of a picture drawn from the mesh: the game takes an <c>icon</c>
+    /// file by its bare name from its Icons group, which a mod's <c>items/icons</c> folder joins.
     /// </summary>
-    static FcsRecord Dish(GameDatabase game)
+    static FcsRecord Dish(GameDatabase game, DishKind kind)
     {
         var model = RecordKit.Model(game, FcsRecordType.Item, Foodcube, "Foodcube");
-        var record = RecordKit.Copy(model, Ids.Dish, "Dish", "ingredients");
+        var record = RecordKit.Copy(model, kind.Record, "Dish", "ingredients");
+        record.Filenames["icon"] = $@".\mods\{ModFolder}\items\icons\houseofpancakes-dish-{kind.Icon}.png";
+        record.Bools["auto icon image"] = false;
         record.Ints["item function"] = FoodFunction;
         record.Floats["charges"] = DishCharges;
         record.Ints["stackable"] = 1;

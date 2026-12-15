@@ -21,7 +21,7 @@ public sealed class DishTooltip(Func<PancakesSystem?> system) : IUiExtension
     /// </summary>
     public IEnumerable<UiItemTooltipLine> Lines(UiItemTooltipContext item)
     {
-        if (item.Record != Ids.Dish || item.TagOf(HouseOfPancakesMod.Id) is not { Length: > 0 } key || system() is not { } kitchen) return [];
+        if (!DishKinds.IsDish(item.Record) || item.TagOf(HouseOfPancakesMod.Id) is not { Length: > 0 } key || system() is not { } kitchen) return [];
 
         var grid = RecipeGrid.FromKey(key);
         string name = kitchen.View.Find(grid.Key)?.Name ?? kitchen.Book.NameOf(grid, kitchen.Catalogue, kitchen.Seed);
