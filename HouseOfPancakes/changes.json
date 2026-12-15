@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.10.1",
+    "lines": [
+      "The Serving Menu's Add to menu button now sits beside the grid and adds whatever dish is in it. When it can't, it says why underneath."
+    ]
+  },
+  {
     "version": "0.10.0",
     "lines": [
       "Guests come once the Serving Menu holds 2 dishes, and each dish on it must be a different shape.",

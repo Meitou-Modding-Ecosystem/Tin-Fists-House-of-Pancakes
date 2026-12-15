@@ -132,10 +132,11 @@ An owned Welcome Stand's panel has a Serving Menu button. Its window (`Kitchen/W
 - Left: every ingredient with how many the stand's base holds, an On/Off switch to approve it for cooking, and a button to show only those in
   the base. The names drag onto the grid.
 - Centre: the grid as on the stove, but a right click on an empty cell marks it X (kept empty by the search). Check Recipes lists the best X
-  recipes of the approved ingredients (Check Recipes, above), filled cells fixed and X cells left out.
+  recipes of the approved ingredients (Check Recipes, above), filled cells fixed and X cells left out. Right of the grid, Add to menu puts
+  the grid's dish on the menu (Remove while it is on). It is off for an empty grid, an ingredient not approved, a full menu or a shape the
+  menu already holds (one dish of each shape, Names below), with a short reason under it and the whole in its tooltip.
 - Right: the found recipes with their service quality, each name at its bar's left and cut with three dots where too long (its tooltip shows
-  the whole); a click loads one into the grid, its switch puts it on the menu. The menu holds one dish of each shape (Names below): a
-  recipe whose shape it already holds cannot be added, its switch saying which dish has that shape.
+  the whole); a click loads one into the grid.
 - Dish shapes (beside the found recipes' count) opens a help over the window (`Kitchen/ShapeGuide.cs`): every shape of Names below drawn as a
   small grid of starch, food and liquid cells, with its rule and the words its dishes are named with. Tips, beside it, opens a help with the
   menu's rules and every quality number of Bills and Value below (`Kitchen/TipGuide.cs`, read from the rules' own constants).

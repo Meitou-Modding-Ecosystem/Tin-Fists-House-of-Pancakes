@@ -61,7 +61,7 @@ public sealed class WelcomeWindowTests
         rig.Host.Dispatch(rig.Arrange().Single(c => c.Caption.StartsWith("Check Recipes", StringComparison.Ordinal)));
         var keys = rig.Window.Found.Select(f => f.Grid.Key).ToHashSet();
 
-        var bars = rig.Arrange().Where(c => keys.Contains(c.Argument) && c.Caption is not ("Add" or "Menu")).ToList();
+        var bars = rig.Arrange().Where(c => keys.Contains(c.Argument) && c.Caption != "Take off").ToList();
 
         Assert.NotEmpty(bars);
         Assert.All(bars, bar =>
@@ -152,8 +152,61 @@ public sealed class WelcomeWindowTests
             id => Assert.Contains(id, new[] { Kitchen.Bread, Kitchen.Meat })));
 
         string first = rig.Window.Found[0].Grid.Key;
-        rig.Host.Dispatch(rig.Arrange().First(c => c.Caption == "Add" && c.Argument == first));
+        rig.Host.Dispatch(rig.Arrange().First(c => c.Argument == first));
+        rig.Host.Dispatch(rig.Arrange().Single(c => c.Caption == "Add to menu"));
         Assert.Contains(new OfferDishCommand(first, true) { Tick = 7 }, rig.Sent);
+    }
+
+    [Fact]
+    public void The_menu_button_sits_right_of_the_grid_and_the_found_list_has_no_switches()
+    {
+        var rig = new Rig();
+        rig.Kitchen.Inputs(NewWorld(), [new ApproveIngredientCommand(Kitchen.Bread, true) { Tick = 1 }]);
+        rig.Open();
+        rig.Host.Dispatch(rig.Arrange().Single(c => c.Caption.StartsWith("Check Recipes", StringComparison.Ordinal)));
+
+        var controls = rig.Arrange();
+        var button = controls.Single(c => c.Caption == "Add to menu");
+        var cells = controls.Where(c => c.Name.Contains(".cell", StringComparison.Ordinal)).ToList();
+
+        Assert.False(button.Enabled);
+        Assert.Equal(9, cells.Count);
+        Assert.True(button.Bounds.X > cells.Max(c => c.Bounds.X + c.Bounds.Width), $"{button.Bounds}");
+        Assert.True(button.Bounds.Y >= cells.Min(c => c.Bounds.Y) && button.Bounds.Y < cells.Max(c => c.Bounds.Y + c.Bounds.Height));
+        Assert.DoesNotContain(controls, c => c.Caption is "Add" or "Menu");
+    }
+
+    [Fact]
+    public void The_menu_button_removes_a_dish_on_the_menu_and_refuses_a_second_of_its_shape_or_an_unapproved_one()
+    {
+        var rig = new Rig();
+        var toast = Kitchen.Grid([Kitchen.Meat, Kitchen.Meat, null], [Kitchen.Bread, Kitchen.Bread, null], Kitchen.Empty);
+        var otherToast = Kitchen.Grid([Kitchen.Meat, Kitchen.Meat, Kitchen.Meat], [Kitchen.Bread, Kitchen.Bread, Kitchen.Bread], Kitchen.Empty);
+        rig.Kitchen.Inputs(NewWorld(),
+        [
+            new ApproveIngredientCommand(Kitchen.Bread, true) { Tick = 1 },
+            new ApproveIngredientCommand(Kitchen.Meat, true) { Tick = 1 },
+            new OfferDishCommand(toast.Key, true) { Tick = 1 },
+        ]);
+        rig.Open();
+
+        rig.Window.Editor.Load(toast.Key);
+        var remove = rig.Arrange().Single(c => c.Caption == "Remove");
+        rig.Host.Dispatch(remove);
+        Assert.Contains(new OfferDishCommand(toast.Key, false) { Tick = 7 }, rig.Sent);
+
+        rig.Window.Editor.ClearAll();
+        rig.Window.Editor.Load(otherToast.Key);
+        var clash = rig.Arrange().Single(c => c.Caption == "Add to menu");
+        Assert.False(clash.Enabled);
+        Assert.Contains("own shape", clash.Properties[UiTooltips.Text], StringComparison.Ordinal);
+        Assert.Contains(rig.Arrange(), c => c.Caption == "Shape taken");
+
+        rig.Kitchen.Inputs(NewWorld(), [new ApproveIngredientCommand(Kitchen.Bread, false) { Tick = 2 }]);
+        var unapproved = rig.Arrange().Single(c => c.Caption == "Add to menu");
+        Assert.False(unapproved.Enabled);
+        Assert.Contains("Approve", unapproved.Properties[UiTooltips.Text], StringComparison.Ordinal);
+        Assert.Contains(rig.Arrange(), c => c.Caption == "Not approved");
     }
 
     [Fact]
