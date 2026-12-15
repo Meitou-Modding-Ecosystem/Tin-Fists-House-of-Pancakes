@@ -27,7 +27,10 @@ public sealed class PlateTests
     [InlineData(DishShape.Salad, Ids.GrilledMeatLook)]
     [InlineData(DishShape.Skewer, Ids.GrilledMeatLook)]
     [InlineData(DishShape.Soup, Ids.RiceBowlLook)]
-    [InlineData(DishShape.Toast, Ids.RiceBowlLook)]
+    [InlineData(DishShape.Toast, Ids.CactusJackLook)]
+    [InlineData(DishShape.OddToast, Ids.CactusJackLook)]
+    [InlineData(DishShape.Taco, Ids.TacoLook)]
+    [InlineData(DishShape.OddTaco, Ids.TacoLook)]
     [InlineData(DishShape.Calzone, Ids.RiceBowlLook)]
     public void A_dish_shape_picks_its_look_and_shapes_without_one_show_the_rice_bowl(DishShape shape, string look) =>
         Assert.Equal(look, Plates.LookOf(shape));
@@ -40,6 +43,8 @@ public sealed class PlateTests
         Assert.Equal(Ids.CasseroleLook, Look(blocks, "dish-casserole"));
         Assert.Equal(Ids.GrilledMeatLook, Look(blocks, "dish-grilled-meat"));
         Assert.Equal(Ids.RiceBowlLook, Look(blocks, "dish-rice-bowl"));
+        Assert.Equal(Ids.CactusJackLook, Look(blocks, "dish-cactus-jack"));
+        Assert.Equal(Ids.TacoLook, Look(blocks, "dish-taco"));
     }
 
     [Fact]

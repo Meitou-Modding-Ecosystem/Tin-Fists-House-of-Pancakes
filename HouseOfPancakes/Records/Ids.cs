@@ -70,9 +70,19 @@ public static class Ids
     public const string GrilledMeatLook = "900600-" + FileName;
 
     /// <summary>
-    /// The rice and vegetable bowl shown while any other dish is eaten: <c>Structures/dish-rice-bowl.glb</c> (block 7: building 900700).
+    /// The rice and vegetable bowl shown while a dish of a shape without its own model is eaten: <c>Structures/dish-rice-bowl.glb</c> (block 7: building 900700).
     /// </summary>
     public const string RiceBowlLook = "900700-" + FileName;
+
+    /// <summary>
+    /// The cactus jack flapjacks shown while a toast or odd toast is eaten: <c>Structures/dish-cactus-jack.glb</c> (block 8: building 900800).
+    /// </summary>
+    public const string CactusJackLook = "900800-" + FileName;
+
+    /// <summary>
+    /// The taco shown while a taco or odd taco is eaten: <c>Structures/dish-taco.glb</c> (block 9: building 900900).
+    /// </summary>
+    public const string TacoLook = "900900-" + FileName;
 
     /// <summary>
     /// The serving table's upgrade with a heat lamp, which keeps the dishes in it fresh twice as long (<c>BUILDING</c>).
