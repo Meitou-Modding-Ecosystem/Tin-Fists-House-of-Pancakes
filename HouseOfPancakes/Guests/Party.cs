@@ -140,6 +140,11 @@ public sealed class Guest
     public bool Sitting { get; set; }
 
     /// <summary>
+    /// How many sit orders its chair has had since it last sat on it (not saved; <see cref="Dining.ChairTries"/>).
+    /// </summary>
+    public int ChairMisses { get; set; }
+
+    /// <summary>
     /// The tick it is ready to order, 10 to 30 seconds after it first sat down; -1 before it sat.
     /// </summary>
     public long ReadyAt { get; set; } = -1;

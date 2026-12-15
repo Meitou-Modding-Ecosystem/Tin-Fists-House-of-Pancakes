@@ -50,6 +50,11 @@ public sealed class Dining(
     public const float OnChair = 1;
 
     /// <summary>
+    /// How many sit orders in a row a guest gets for its chair without sitting on it before it gives the chair up and sits on the floor.
+    /// </summary>
+    public const int ChairTries = 3;
+
+    /// <summary>
     /// Game hours waited at the stand past which the group's tip drops (the owner's number).
     /// </summary>
     public const double SeatWait = 1;
@@ -472,7 +477,7 @@ public sealed class Dining(
 
     /// <summary>
     /// A guest with a chair: it sits once the game has put it on the chair; one that got up while its goal holds it is seated again, or sits on
-    /// the floor when the chair is lost to it.
+    /// the floor when the chair is lost to it (<see cref="ToTable(World, int, Guest, BuildSite)"/>).
     /// </summary>
     void KeepOnChair(World world, int slot, Guest guest, BuildSite table, string chair)
     {
@@ -481,6 +486,7 @@ public sealed class Dining(
         bool onIt = hot.Task == (byte)CharacterTask.Operate && cold?.OperateSite == chair;
         if (onIt && world.Buildings.Find(chair) is { } site && Base.Flat(hot.Position, site.Position) <= OnChair)
         {
+            guest.ChairMisses = 0;
             if (!guest.Sitting) Seated(world, guest);
             return;
         }
@@ -818,12 +824,15 @@ public sealed class Dining(
     bool ToTable(World world, int slot, Guest guest) => TableOf(world, guest) is { } table && ToTable(world, slot, guest, table);
 
     /// <summary>
-    /// Has the game seat a guest on its chair (it walks there and sits); one the chair is lost to (taken, gone) walks to its floor seat, or sits
-    /// down there, instead.
+    /// Has the game seat a guest on its chair (it walks there and sits); one the chair is lost to (taken, gone, or sent there
+    /// <see cref="ChairTries"/> times without sitting: someone else keeps getting there first) walks to its floor seat, or sits down there,
+    /// instead.
     /// </summary>
     bool ToTable(World world, int slot, Guest guest, BuildSite table)
     {
-        if (guest.Chair is { } chair && Chairs.Production(world)?.SitOn(world, slot, chair, Row, TaskSource.Goal) == SeatAnswer.Seated) return true;
+        if (guest.Chair is { } chair && ++guest.ChairMisses <= ChairTries
+            && Chairs.Production(world)?.SitOn(world, slot, chair, Row, TaskSource.Goal) == SeatAnswer.Seated)
+            return true;
 
         guest.Chair = null;
         var seat = Seats.SeatAt(world, table, guest.Spot);

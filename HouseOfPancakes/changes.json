@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.11.0",
+    "lines": [
+      "New Restaurant Stool, Restaurant Sitting Box and Restaurant Bench in the restaurant menu, unlocked by Culinary Arts. Guests and squad meals sit only on these, and idle townsfolk leave them alone.",
+      "Your other chairs and benches are back to normal use.",
+      "A guest who can't get onto a chair sits on the floor instead of trying again and again."
+    ]
+  },
+  {
     "version": "0.10.2",
     "lines": [
       "The Serving Menu has a Clear grid button beside the grid's bottom row."

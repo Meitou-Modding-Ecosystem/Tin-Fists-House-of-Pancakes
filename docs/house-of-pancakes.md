@@ -66,6 +66,7 @@ these ids.
 | Serving Table | `11-HouseOfPancakes.mod` | Small Table (`3471-otto.mod`) | an 8x8 store for dishes only |
 | Welcome Stand | `12-HouseOfPancakes.mod` | its own model (a menu board), the Shop Counter's (`3469-otto.mod`) cost | no storage; its window sets the Serving Menu |
 | Dining Table (2, 4, 6 seats) | `13-`, `14-`, `15-HouseOfPancakes.mod` | 2: its own model, Small Table's (`3471-otto.mod`) cost; Table (`3472-otto.mod`), Round table (`900-gamedata.base`) | the game's `table` function (`14498-gamedata.base`), no storage; guests sit round it |
+| Restaurant Stool, Sitting Box, Bench | `16-`, `17-`, `18-HouseOfPancakes.mod` | Stool (`3468-otto.mod`), Sitting Box (`16858-nodes_otto1.mod`), Bench (`3461-otto.mod`), their cost | the game seat's chair; only guests and squad meals sit on it, closed to idle sitters |
 | Dining at the restaurant | `90-HouseOfPancakes.mod` | new `AI_TASK`, task type 5303, urgent | the guest goal, added to every race's and the player faction's `AI Goals` |
 | A meal at the restaurant | `91-HouseOfPancakes.mod` | new `AI_TASK`, task type 5305, urgent | the squad meal goal, added to the player faction's `AI Goals` |
 | Restaurant guests | `1002-` to `1306-HouseOfPancakes.mod` | each guest kind's squad template | `1000 + 100 x kind + size`: the leader plus size - 1 of its first member, `dont multiply` |
@@ -162,12 +163,14 @@ player. Until the reputation milestone every kind may come.
   to the stand, where its people wait side by side 4 m in front of it.
 - The group arrives when the first of it reaches the stand. The steward seats it (below); waiting more than 1 hour first lowers its tip.
 - A group still unserved 4 hours after it arrived leaves hungry, and no group comes for 3 days.
-- Seated guests sit on the game's chairs round their table, one each in place order, through the engine's own sitting (`ProductionSystem.SitOn`:
-  they walk there, sit facing the table and play the chair's clip). A table's chairs (`Guests/Chairs.cs`) are the player's finished chairs that
-  face the nearest table (chair function flags 1: Stool, Old Stool, Sitting Box, Sitting Pillow) within 15 units of its edge (25 from its
-  centre where there is no measure) whose nearest table is this one; a bench or throne faces its own way and is not one. A chair another guest
-  holds, or one the game would not seat it on (taken, shut off), is skipped. A guest with no chair sits on the floor at a seat of the table,
-  those more than 6 units from the group's chairs first. One whose chair is lost on the way (someone sat there first, it was torn down) sits on
+- Seated guests sit on the restaurant's seats round their table, one each in place order, through the engine's own sitting
+  (`ProductionSystem.SitOn`: they walk there, sit facing the table and play the chair's clip). A table's chairs (`Guests/Chairs.cs`) are the
+  player's finished Restaurant Stools, Sitting Boxes and Benches within 15 units of its edge (25 from its centre where there is no measure)
+  whose nearest table is this one; the game's own seats are left to idle sitters. Each restaurant seat standing on its own is closed to the
+  public (`Chairs.KeepPrivate`), so the game's sitting around (275) never takes it; a guest's sit order does not ask. One inside a house goes
+  by the house's flag. A chair another guest holds, or one the game would not seat it on (taken, shut off), is skipped. A guest with no chair
+  sits on the floor at a seat of the table, those more than 6 units from the group's chairs first. One whose chair is lost on the way
+  (someone sat there first, it was torn down), or that is sent to it 3 times without sitting, sits on
   the floor instead. The chair is saved; after a load the guest is seated on it again.
 - A guest's status box says what it waits for and the hours before its group leaves. The stand's
   panel shows how many wait to be seated and any pause; a table's shows the group seated there.
