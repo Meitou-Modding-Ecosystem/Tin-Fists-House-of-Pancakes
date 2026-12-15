@@ -4,6 +4,7 @@ using Meitou.Data;
 using Meitou.Data.Gameplay.Construction;
 using Meitou.Data.World;
 using Meitou.Data.Fcs;
+using Meitou.Simulation.Items;
 
 namespace HouseOfPancakes.Tests;
 
@@ -46,6 +47,21 @@ public sealed class RecordTests
         Assert.Equal((int)FcsRecordType.Building, table.Ints["itemtype limit"]);
         Assert.Empty(table.GetReferences("limit inventory"));
         Assert.Equal((8, 8), MachineData.StorageGrid(game, table));
+    }
+
+    [Fact]
+    public void The_stove_holds_nine_of_the_largest_ingredient_and_stacks_ingredients_five_high()
+    {
+        var game = Game();
+        var stove = game.Find(Ids.Stove)!;
+
+        var wheatstraw = game.Find("1913-gamedata.base")!;
+        var grid = new Inventory(15, 15) { StackBonusMult = stove.Floats["stackable bonus mult"] };
+
+        Assert.Equal((5, 5), (wheatstraw.GetInt("inventory footprint width"), wheatstraw.GetInt("inventory footprint height")));
+        Assert.Equal((15, 15), MachineData.StorageGrid(game, stove));
+        Assert.Equal(KitchenRecords.StoveStack, stove.Floats["stackable bonus mult"]);
+        Assert.Equal(5, grid.LimitOf(new ItemInstance { Record = wheatstraw.StringId }));
     }
 
     [Fact]

@@ -62,7 +62,7 @@ these ids.
 | Record | Id | Made from | What it is |
 | --- | --- | --- | --- |
 | Dish | `1-HouseOfPancakes.mod` | Foodcube (`43959-rebirth.mod`) | food made only by the stove, one per stack; each carries its recipe |
-| Restaurant Stove | `10-HouseOfPancakes.mod` | its own model, the Cooking Stove's (`1944-gamedata.base`) cost | an 8x8 store no hauler fills (`itemtype limit` BUILDING): only its cook puts ingredients in |
+| Restaurant Stove | `10-HouseOfPancakes.mod` | its own model, the Cooking Stove's (`1944-gamedata.base`) cost | a store no hauler fills (`itemtype limit` BUILDING): only its cook puts ingredients in. Its grid holds a dish of nine of the largest ingredient (3 x the widest ingredient's footprint across, 3 x the tallest's down, at least 8: 15x15 in the base game, Wheatstraw and Water being 5x5), and ingredients stack 5 times as high in it (`stackable bonus mult` 5) |
 | Serving Table | `11-HouseOfPancakes.mod` | its own model, Small Table's (`3471-otto.mod`) cost | an 8x8 store no hauler fills; only cooks put dishes in. `upgrades to` the next row |
 | Serving Table with Heat Lamp | `19-HouseOfPancakes.mod` | its own model, Small Table's cost plus 1 Electrical Components (`42164-gamedata.base`), 1 Iron Plates (`42159-gamedata.base`), 2 Copper Alloy Plates (`42160-gamedata.base`) | the Serving Table's store, a power consumer drawing 5 (`power output` -5); dishes in it stay fresh twice as long while powered (Heat lamps below) |
 | Welcome Stand | `12-HouseOfPancakes.mod` | its own model (a menu board), the Shop Counter's (`3469-otto.mod`) cost | no storage; its window sets the Serving Menu |
