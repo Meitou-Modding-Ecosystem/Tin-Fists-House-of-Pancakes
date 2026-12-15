@@ -210,6 +210,27 @@ public sealed class WelcomeWindowTests
     }
 
     [Fact]
+    public void Clear_grid_sits_right_of_the_bottom_row_and_empties_the_grid()
+    {
+        var rig = new Rig();
+        rig.Open();
+        Assert.False(rig.Arrange().Single(c => c.Caption == "Clear grid").Enabled);
+
+        rig.Window.Editor.Load(Kitchen.Grid([Kitchen.Bread, Kitchen.Meat, null], Kitchen.Empty, Kitchen.Empty).Key);
+        var controls = rig.Arrange();
+        var clear = controls.Single(c => c.Caption == "Clear grid");
+        var bottom = controls.Where(c => c.Name.Contains(".cell", StringComparison.Ordinal)).OrderBy(c => c.Bounds.Y).Last();
+
+        Assert.True(clear.Enabled);
+        Assert.Equal(bottom.Bounds.Y, clear.Bounds.Y, 1);
+        Assert.True(clear.Bounds.X > bottom.Bounds.X + bottom.Bounds.Width);
+        Assert.All(controls, c => Assert.True(c.Bounds.X + c.Bounds.Width <= ScreenWidth, $"{c.Caption} at {c.Bounds}"));
+
+        rig.Host.Dispatch(clear);
+        Assert.True(rig.Window.Editor.Grid.IsEmpty);
+    }
+
+    [Fact]
     public void The_hours_buttons_queue_new_hours()
     {
         var rig = new Rig();

@@ -130,7 +130,8 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     /// <summary>
     /// The registered action keys.
     /// </summary>
-    sealed record Keys(string Close, string InBase, string Approve, string Count, string Check, string Offer, string Hours, string Shapes, string Tips);
+    sealed record Keys(string Close, string InBase, string Approve, string Count, string Check, string Offer, string Hours, string Shapes, string Tips,
+        string Clear);
 
     /// <inheritdoc />
     public string Id => HouseOfPancakesMod.Id + ".welcome";
@@ -165,7 +166,8 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
             registration.RegisterAction("welcome-offer", Offer),
             registration.RegisterAction("welcome-hours", Hours),
             registration.RegisterAction("welcome-shapes", _ => (_shapes, _tips) = (!_shapes, false)),
-            registration.RegisterAction("welcome-tips", _ => (_tips, _shapes) = (!_tips, false)));
+            registration.RegisterAction("welcome-tips", _ => (_tips, _shapes) = (!_tips, false)),
+            registration.RegisterAction("welcome-clear", _ => _grid.Editor.ClearAll()));
 
         registration.AddBuildingActions(Lines);
         string control = registration.RegisterControl("welcome", Window);
@@ -381,7 +383,10 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
         float width = CentreWidth;
         float top = Margin + UiParts.Line + Gap;
         float gridLeft = left + (width - _grid.Width) / 2;
-        MenuButton(window, kitchen, gridLeft + _grid.Width + Margin, top + UiParts.Line + Gap);
+        float cellsTop = top + UiParts.Line + Gap;
+        MenuButton(window, kitchen, gridLeft + _grid.Width + Margin, cellsTop);
+        window.Children.Add(_parts.Press("Clear grid", _keys.Clear, "", gridLeft + _grid.Width + Margin,
+            cellsTop + (RecipeGrid.Size - 1) * (Cell + Gap), MenuButtonWidth, enabled: !GridBare(), tooltip: "Empty every cell of the grid."));
         top += _grid.Build(window, kitchen, gridLeft, top) + Gap;
 
         window.Children.Add(_parts.Text("How many:", _parts.Styles.Text, left, top, 90));
@@ -496,6 +501,11 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
             tooltip: refusal?.Whole ?? "Put this dish on the menu."));
         if (refusal is { } why) window.Children.Add(_parts.Text(why.Short, _parts.Styles.Hint, left, top + UiParts.Line, MenuButtonWidth, why.Whole));
     }
+
+    /// <summary>
+    /// Whether the grid has no ingredient and no X.
+    /// </summary>
+    bool GridBare() => _grid.Editor.Grid.IsEmpty && !Enumerable.Range(0, RecipeGrid.Cells).Any(_grid.Editor.IsBlank);
 
     /// <summary>
     /// Why the grid's dish can't go on the menu, in a few words and in whole, or null when it can.
