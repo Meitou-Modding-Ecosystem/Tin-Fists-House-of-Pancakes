@@ -38,7 +38,37 @@ static class DiningRecords
     /// <summary>
     /// The tables.
     /// </summary>
-    public static IEnumerable<FcsRecord> Build(GameDatabase game) => Specs.Select(spec => Table(game, spec));
+    public static IEnumerable<FcsRecord> Build(GameDatabase game) => [.. Specs.Select(spec => Table(game, spec)), .. SeatSpecs.Select(spec => Seat(game, spec))];
+
+    /// <summary>
+    /// A restaurant seat: its id, name and the game seat it copies (id and name).
+    /// </summary>
+    sealed record SeatSpec(string Id, string Name, string Model, string ModelName);
+
+    /// <summary>
+    /// The restaurant's seats.
+    /// </summary>
+    static readonly SeatSpec[] SeatSpecs =
+    [
+        new(Ids.Stool, "Restaurant Stool", "3468-otto.mod", "Stool"),
+        new(Ids.SittingBox, "Restaurant Sitting Box", "16858-nodes_otto1.mod", "Sitting Box"),
+        new(Ids.Bench, "Restaurant Bench", "3461-otto.mod", "Bench"),
+    ];
+
+    /// <summary>
+    /// The restaurant seats' record ids.
+    /// </summary>
+    public static IReadOnlySet<string> SeatIds { get; } = SeatSpecs.Select(s => s.Id).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// One restaurant seat: the game seat's look, cost and chair, kept for the restaurant's guests and squad meals.
+    /// </summary>
+    static FcsRecord Seat(GameDatabase game, SeatSpec spec)
+    {
+        var record = RecordKit.Copy(RecordKit.Model(game, FcsRecordType.Building, spec.Model, spec.ModelName), spec.Id, spec.Name, "upgrades to");
+        RecordKit.Listed(record, "A seat for the restaurant's guests at a dining table. Idle townsfolk leave it alone.");
+        return record;
+    }
 
     /// <summary>
     /// One table: its own model or the game table's look, at the game table's cost, a table and nothing more (no storage).

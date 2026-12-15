@@ -53,6 +53,11 @@ public static class Ids
     public const string Table2 = "13-" + FileName, Table4 = "14-" + FileName, Table6 = "15-" + FileName;
 
     /// <summary>
+    /// The restaurant's seats, copies of the game's Stool, Sitting Box and Bench that only guests and squad meals sit on (<c>BUILDING</c>).
+    /// </summary>
+    public const string Stool = "16-" + FileName, SittingBox = "17-" + FileName, Bench = "18-" + FileName;
+
+    /// <summary>
     /// The guest goal's <c>AI_TASK</c>: a guest walks to the Welcome stand, waits to be seated and sits at its table. Listed in every race's and
     /// the player faction's <c>AI Goals</c>.
     /// </summary>

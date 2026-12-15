@@ -16,20 +16,57 @@ using Meitou.Simulation.Production;
 namespace HouseOfPancakes.Tests;
 
 /// <summary>
-/// Guests sit on the game's chairs round their table, and on the floor when there are too few.
+/// Guests sit on the restaurant's seats round their table, and on the floor when there are too few.
 /// </summary>
 public sealed class ChairTests
 {
     [Fact]
-    public void A_stool_beside_a_table_is_its_chair_but_not_one_nearer_another_table_or_a_bench()
+    public void Restaurant_seats_beside_a_table_are_its_chairs_but_not_the_games_own_or_one_nearer_another_table()
     {
         var rig = new Rig();
         var near = rig.Site("near", Rig.Front, rig.Stool);
-        rig.Site("bench", Rig.Front + new Vector3(8, 0, 0), rig.Bench);
+        var bench = rig.Site("bench", Rig.Front + new Vector3(8, 0, 0), rig.Bench);
+        rig.Site("vanilla", Rig.Front + new Vector3(-8, 0, 0), Rig.GameStool);
         var other = rig.Dining.Site("other", Ids.Table2, new Vector3(300, 0, 40));
         rig.Site("theirs", other.Position + new Vector3(0, 0, 12), rig.Stool);
 
-        Assert.Equal([near], Chairs.Round(rig.Dining.World, rig.Table));
+        Assert.Equal(["bench", "near"], Chairs.Round(rig.Dining.World, rig.Table).Select(c => c.Id).Order(StringComparer.Ordinal));
+        Assert.Contains(bench, Chairs.Round(rig.Dining.World, rig.Table));
+        Assert.Contains(near, Chairs.Round(rig.Dining.World, rig.Table));
+    }
+
+    [Fact]
+    public void Restaurant_seats_standing_on_their_own_are_closed_to_idle_sitters_and_the_games_are_not()
+    {
+        var rig = new Rig();
+        var stool = rig.Site("stool", Rig.Front, rig.Stool);
+        var box = rig.Site("box", Rig.Front + new Vector3(8, 0, 0), Ids.SittingBox);
+        var vanilla = rig.Site("vanilla", Rig.Front + new Vector3(-8, 0, 0), Rig.GameStool);
+
+        Chairs.KeepPrivate(rig.Dining.World);
+
+        Assert.False(stool.Public);
+        Assert.False(box.Public);
+        Assert.True(vanilla.Public);
+    }
+
+    [Fact]
+    public void A_guest_sent_to_its_stool_again_and_again_without_sitting_sits_on_the_floor()
+    {
+        var rig = new Rig();
+        var stool = rig.Site("stool", Rig.Front, rig.Stool);
+        var guest = rig.SeatedOn(stool.Id);
+
+        for (int k = 0; k < Guests.Dining.ChairTries; k++)
+        {
+            Assert.True(rig.Start(guest));
+            Assert.Equal(stool.Id, guest.Chair);
+        }
+
+        Assert.True(rig.Start(guest));
+
+        Assert.Null(guest.Chair);
+        Assert.Equal((byte)CharacterTask.GoTo, rig.Dining.World.Characters.Next[rig.SlotOf(guest)].Task);
     }
 
     [Fact]
@@ -134,6 +171,11 @@ public sealed class ChairTests
         public readonly BuildSite Table;
         public readonly string Stool, Bench;
 
+        /// <summary>
+        /// The game's own Stool, which guests leave to idle sitters.
+        /// </summary>
+        public const string GameStool = "3468-otto.mod";
+
         public Rig()
         {
             var game = Installed.Game();
@@ -141,8 +183,8 @@ public sealed class ChairTests
             Production = new ProductionSystem(game, constants, BodyOptions.Default, new ItemFactory(game, constants), null);
             Dining = new DiningRig(Production);
             Table = Dining.Site("table", Ids.Table4, new Vector3(300, 0, 0));
-            Stool = ChairOf(game, 1);
-            Bench = ChairOf(game, 2);
+            Stool = Ids.Stool;
+            Bench = Ids.Bench;
         }
 
         /// <summary>
@@ -184,12 +226,5 @@ public sealed class ChairTests
             return ((IModGoal)Dining.Dining).Start(Dining.World, new ModGoalStart(slot, id, null!, Guests.Dining.Row, default));
         }
 
-        /// <summary>
-        /// The game's first building whose chair functionality has these flags (1: faces the nearest table, 2: a bench).
-        /// </summary>
-        string ChairOf(GameDatabase game, int flags) =>
-            game.OfType(FcsRecordType.Building)
-                .First(r => Production.Data(r.StringId) is { Function: TownBuildings.ChairFunction } data && data.FunctionFlags == flags)
-                .StringId;
     }
 }

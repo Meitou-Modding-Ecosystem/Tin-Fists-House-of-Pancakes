@@ -76,7 +76,7 @@ public sealed class RecordTests
         Assert.Equal(1, research.Ints["level"]);
         Assert.Equal(5, research.Ints["time"]);
         Assert.Equal([("16855-nodes_otto1.mod", 3)], research.GetReferences("cost").Select(l => (l.TargetStringId, l.Values.Value0)));
-        string[] pieces = [Ids.Stove, Ids.ServingTable, Ids.WelcomeStand, Ids.Table2, Ids.Table4, Ids.Table6];
+        string[] pieces = [Ids.Stove, Ids.ServingTable, Ids.WelcomeStand, Ids.Table2, Ids.Table4, Ids.Table6, Ids.Stool, Ids.SittingBox, Ids.Bench];
         Assert.Equal(pieces, research.GetReferences("enable buildings").Select(l => l.TargetStringId));
     }
 
@@ -153,6 +153,21 @@ public sealed class RecordTests
 
         Assert.Equal([DiningRecords.TableFunction], Targets(record, "functionality"));
         Assert.Equal(16, Game().Find(DiningRecords.TableFunction)!.Ints["function"]);
+    }
+
+    [Theory]
+    [InlineData(Ids.Stool, "3468-otto.mod")]
+    [InlineData(Ids.SittingBox, "16858-nodes_otto1.mod")]
+    [InlineData(Ids.Bench, "3461-otto.mod")]
+    public void A_restaurant_seat_is_the_games_seat_with_its_look_cost_and_chair_in_the_restaurant_menu(string seat, string game)
+    {
+        var record = Game().Find(seat)!;
+        var original = Game().Find(game)!;
+
+        Assert.Equal(RecordKit.BuildCategory, record.Strings["building category"]);
+        Assert.Equal(Targets(original, "functionality"), Targets(record, "functionality"));
+        Assert.Equal(Targets(original, "construction"), Targets(record, "construction"));
+        Assert.Equal(original.GetPath("mesh"), record.GetPath("mesh"));
     }
 
     [Theory]

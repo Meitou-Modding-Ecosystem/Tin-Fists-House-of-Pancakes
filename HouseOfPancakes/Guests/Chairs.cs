@@ -1,5 +1,6 @@
 using System.Numerics;
 using HouseOfPancakes.Cooking;
+using HouseOfPancakes.Records;
 using Meitou.Data.World;
 using Meitou.Simulation;
 using Meitou.Simulation.Construction;
@@ -8,9 +9,10 @@ using Meitou.Simulation.Production;
 namespace HouseOfPancakes.Guests;
 
 /// <summary>
-/// The game's chairs a dining table's guests sit on (docs/house-of-pancakes.md "Dining tables"): the player's finished chairs of the kind that
-/// faces the nearest table (chair functionality, flags 1: Stool, Old Stool, Sitting Box, Sitting Pillow) within <see cref="Near"/> of the table's
-/// edge, whose nearest table is this one, so the sitter faces it. A bench or a throne faces its own way and is left out.
+/// The restaurant seats a dining table's guests sit on (docs/house-of-pancakes.md "Dining tables"): the player's finished Restaurant Stools,
+/// Sitting Boxes and Benches (copies of the game's, <see cref="DiningRecords.SeatIds"/>) within <see cref="Near"/> of the table's edge, whose nearest
+/// table is this one, so the sitter faces it (a stool or box turns to the table, a bench sits on its side towards it). The game's own seats are
+/// left to idle sitters, and the restaurant's are kept from them (<see cref="KeepPrivate"/>).
 /// </summary>
 public static class Chairs
 {
@@ -23,11 +25,6 @@ public static class Chairs
     /// How near a floor seat may be to a guest's chair before another floor seat is taken first, in world units.
     /// </summary>
     public const float Clear = 6;
-
-    /// <summary>
-    /// The chair functionality's flags of a chair that faces the nearest table.
-    /// </summary>
-    const int FacesTable = 1;
 
     /// <summary>
     /// The world's production system, which seats characters on chairs and measures pieces; null without one (tests).
@@ -51,11 +48,24 @@ public static class Chairs
     }
 
     /// <summary>
-    /// Whether a piece is a finished chair of the player's that faces the nearest table.
+    /// Whether a piece is a finished restaurant seat of the player's that the game seats characters on.
     /// </summary>
     static bool IsChair(World world, ProductionSystem production, BuildSite site) =>
-        site.Complete && !site.Destroyed && site.Owner == world.Player.Faction
-        && production.Data(site.Record) is { Function: TownBuildings.ChairFunction, FunctionFlags: FacesTable };
+        site.Complete && !site.Destroyed && site.Owner == world.Player.Faction && DiningRecords.SeatIds.Contains(site.Record)
+        && production.Data(site.Record) is { Function: TownBuildings.ChairFunction };
+
+    /// <summary>
+    /// Closes every restaurant seat standing on its own to the public, as a seat is built or a save loads, so the game's idle sitters (sitting
+    /// around, 275) never take one: they sit only on pieces open to the public (engine <c>OutpostSeats</c>), while a guest's or diner's sit
+    /// order does not ask. A seat inside a house goes by the house's flag instead, so it is left alone.
+    /// </summary>
+    public static void KeepPrivate(World world)
+    {
+        foreach (var site in world.Buildings.All)
+        {
+            if (site.Public && site.Parent is null && DiningRecords.SeatIds.Contains(site.Record)) site.Public = false;
+        }
+    }
 
     /// <summary>
     /// Whether a chair stands within <see cref="Near"/> of the table's edge (of its centre plus <see cref="Seating.Unmeasured"/> when the game gives

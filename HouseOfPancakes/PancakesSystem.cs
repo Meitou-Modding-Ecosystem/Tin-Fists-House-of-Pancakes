@@ -189,6 +189,7 @@ public sealed class PancakesSystem(
         _bars.Show(world, CookJobs.Bars(world));
         _stewards.Step(world);
         SendQueued(world);
+        Chairs.KeepPrivate(world);
         Guests.Step(world, Menu, PancakesSettings.Current);
         ServerJobs.Step(world, Menu, PancakesSettings.Current);
         SquadMeals.Step(world);
