@@ -34,23 +34,48 @@ public sealed class CookPlan(PancakesSystem kitchen)
     /// <summary>
     /// The errand for the cook in <paramref name="slot"/> at <paramref name="stove"/>, or null.
     /// </summary>
-    public Queue<Leg>? Plan(World world, int slot, BuildSite stove)
+    public Queue<Leg>? Plan(World world, int slot, BuildSite stove) => Decide(world, slot, stove).Legs;
+
+    /// <summary>
+    /// The errand for the cook in <paramref name="slot"/> (-1: none, nothing carried) at <paramref name="stove"/>, or null, and in a few words
+    /// for the player what it does or why it does nothing (the stove's Cook line).
+    /// </summary>
+    public (Queue<Leg>? Legs, string Why) Decide(World world, int slot, BuildSite stove)
     {
         var carried = Goods.Carried(world, slot);
-        if (carried?.Items.Find(Dishes.IsDish) is { } held) return Queue(Serve(world, stove, held));
-        if (Goods.StoreOf(world, stove) is not { } larder || Recipe(world, stove, larder, carried) is not { } grid) return null;
+        if (carried?.Items.Find(Dishes.IsDish) is { } held)
+        {
+            var serve = Queue(Serve(world, stove, held));
+            return (serve, serve is null ? "Holding a dish. No serving table has room" : "Taking a dish to a serving table");
+        }
 
-        if (Dishes.Make(world, grid, kitchen.Catalogue) is not { } probe || Base.TableFor(world, stove, probe) is null) return null;
+        if (Goods.StoreOf(world, stove) is not { } larder) return (null, "The stove has no store");
+        if (Recipe(world, stove, larder, carried) is not { } grid) return (null, "No orders and no recipe set on the stove");
+
+        string dish = NameOf(grid);
+        if (Dishes.Make(world, grid, kitchen.Catalogue) is not { } probe) return (null, $"Can't make {dish}");
+        if (Base.TableFor(world, stove, probe) is null) return (null, "No serving table in this base has room");
 
         var missing = Missing(grid, larder);
-        if (missing is null) return Queue(Cook(stove, grid));
+        if (missing is null) return (Queue(Cook(stove, grid)), $"Cooking {dish}");
 
         var (ingredient, lacking) = missing.Value;
-        if (Goods.Count(carried, ingredient) > 0) return Queue(Stock(stove, grid));
-        if (!InBase(world, stove, grid, larder, carried)) return null;
+        if (Goods.Count(carried, ingredient) > 0) return (Queue(Stock(stove, grid)), $"Putting {IngredientName(ingredient)} in the stove");
+        if (Short(world, stove, grid, larder, carried) is { } shortOf)
+            return (null, $"Short of {IngredientName(shortOf.Ingredient)} for {dish}: {shortOf.Have} of {shortOf.Need} in the base's stores");
 
-        return Queue(Fetch(world, stove, ingredient, lacking), Stock(stove, grid));
+        return (Queue(Fetch(world, stove, ingredient, lacking), Stock(stove, grid)), $"Fetching {IngredientName(ingredient)} for {dish}");
     }
+
+    /// <summary>
+    /// A recipe's name as the book shows it, or as it would be named (the book is not changed).
+    /// </summary>
+    string NameOf(RecipeGrid grid) => kitchen.View.Find(grid.Key)?.Name ?? RecipeNamer.Name(grid, kitchen.Catalogue, kitchen.View.Seed);
+
+    /// <summary>
+    /// An ingredient's name.
+    /// </summary>
+    string IngredientName(string id) => kitchen.Catalogue.Find(id)?.Name ?? id;
 
     /// <summary>
     /// What the cook makes: the oldest order not yet covered by dishes in the base whose ingredients the base holds, else the stove's recipe.
@@ -201,8 +226,23 @@ public sealed class CookPlan(PancakesSystem kitchen)
     /// Whether the stove, the cook's hands and the base's stores hold the whole recipe between them, so fetching never half fills the stove.
     /// </summary>
     static bool InBase(World world, BuildSite stove, RecipeGrid grid, Inventory larder, Inventory? carried) =>
-        Needs(grid).All(n => Goods.Count(larder, n.Ingredient) + Goods.Count(carried, n.Ingredient)
-            + Base.StoresWith(world, stove, n.Ingredient).Sum(s => Goods.Count(s.Store, n.Ingredient)) >= n.Need);
+        Short(world, stove, grid, larder, carried) is null;
+
+    /// <summary>
+    /// The first ingredient the stove, the cook's hands and the base's stores hold too few of between them, with how many they hold and the recipe
+    /// needs; null when they hold the whole recipe.
+    /// </summary>
+    static (string Ingredient, int Have, int Need)? Short(World world, BuildSite stove, RecipeGrid grid, Inventory larder, Inventory? carried)
+    {
+        foreach (var (ingredient, need) in Needs(grid))
+        {
+            int have = Goods.Count(larder, ingredient) + Goods.Count(carried, ingredient)
+                + Base.StoresWith(world, stove, ingredient).Sum(s => Goods.Count(s.Store, ingredient));
+            if (have < need) return (ingredient, have, need);
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// The legs as an errand; null when any is missing.

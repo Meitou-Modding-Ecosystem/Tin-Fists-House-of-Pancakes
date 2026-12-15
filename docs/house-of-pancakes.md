@@ -116,6 +116,11 @@ one errand at a time:
 
 The base is the stove's outpost; a stove in no outpost reaches 125 m. Stoves and serving tables are never fetched from.
 
+The stove's panel shows a Cook line under Cooking grid (`Cooks.Status`, worked out on each check): what its cook does (cooking, fetching an
+ingredient, taking a dish to a serving table) or why it does nothing (no cook given the job, no orders and no recipe, no serving table with
+room, short of an ingredient with how many the base's stores hold). "The cook has not started yet" means there is work but the cook is on
+something else.
+
 ## Dishes
 
 A dish is a Dish item whose tag (under `house.of.pancakes`) holds its recipe's key. Its charges are the recipe's nutrition, so eating it feeds

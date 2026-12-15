@@ -84,6 +84,11 @@ public sealed class PancakesSystem(
     ImmutableDictionary<string, ImmutableArray<DiningRow>> _rows = ImmutableDictionary<string, ImmutableArray<DiningRow>>.Empty;
 
     /// <summary>
+    /// The stoves' Cook lines as last published.
+    /// </summary>
+    ImmutableDictionary<string, string> _cookLines = ImmutableDictionary<string, string>.Empty;
+
+    /// <summary>
     /// The guest kinds the debug row asked for, sent at the next slow step.
     /// </summary>
     readonly List<string> _sends = [];
@@ -196,6 +201,7 @@ public sealed class PancakesSystem(
         _waits = Guests.Waits(world);
         _rows = Guests.Rows(world).SetItems(MealRows(world));
         _stock = StandStock(world);
+        _cookLines = CookLines(world);
         _dirty = false;
         Publish();
     }
@@ -350,7 +356,16 @@ public sealed class PancakesSystem(
         Stock = _stock,
         Waits = _waits,
         Rows = _rows,
+        CookLines = _cookLines,
     };
+
+    /// <summary>
+    /// Each player stove's Cook line (<see cref="Cooks.Status"/>), by site id.
+    /// </summary>
+    ImmutableDictionary<string, string> CookLines(World world) =>
+        world.Buildings.All
+            .Where(site => site.Record == Ids.Stove && site.Complete && !site.Destroyed && site.Owner == world.Player.Faction)
+            .ToImmutableDictionary(site => site.Id, site => CookJobs.Status(world, site), StringComparer.Ordinal);
 
     /// <summary>
     /// The ingredients the windows list for cooking: the Serving Menu's approved ones, or every one until some are approved.
@@ -456,6 +471,11 @@ public sealed record KitchenView(ulong Seed, ImmutableArray<RecipeView> Recipes,
     /// The bars of each Welcome stand and dining table, by site id.
     /// </summary>
     public ImmutableDictionary<string, ImmutableArray<DiningRow>> Rows { get; init; } = ImmutableDictionary<string, ImmutableArray<DiningRow>>.Empty;
+
+    /// <summary>
+    /// What each stove's cook does, or why it does nothing, by site id.
+    /// </summary>
+    public ImmutableDictionary<string, string> CookLines { get; init; } = ImmutableDictionary<string, string>.Empty;
 
     /// <summary>
     /// The view before the first tick.
