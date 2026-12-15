@@ -94,6 +94,11 @@ public sealed class PancakesSystem(
     ImmutableDictionary<string, string> _cookLines = ImmutableDictionary<string, string>.Empty;
 
     /// <summary>
+    /// The dishes on the tables as last published.
+    /// </summary>
+    ImmutableArray<Plate> _plates = [];
+
+    /// <summary>
     /// The guest kinds the debug row asked for, sent at the next slow step.
     /// </summary>
     readonly List<string> _sends = [];
@@ -208,6 +213,8 @@ public sealed class PancakesSystem(
         _rows = Guests.Rows(world).SetItems(MealRows(world));
         _stock = StandStock(world);
         _cookLines = CookLines(world);
+        _plates = Plates.Of(world, Guests, SquadMeals, Catalogue);
+        _tick = world.Tick;
         _dirty = false;
         Publish();
     }
@@ -363,6 +370,8 @@ public sealed class PancakesSystem(
         Waits = _waits,
         Rows = _rows,
         CookLines = _cookLines,
+        Plates = _plates,
+        Tick = _tick,
     };
 
     /// <summary>
@@ -482,6 +491,16 @@ public sealed record KitchenView(ulong Seed, ImmutableArray<RecipeView> Recipes,
     /// What each stove's cook does, or why it does nothing, by site id.
     /// </summary>
     public ImmutableDictionary<string, string> CookLines { get; init; } = ImmutableDictionary<string, string>.Empty;
+
+    /// <summary>
+    /// The dishes on the tables, which the mod's frame draws.
+    /// </summary>
+    public ImmutableArray<Plate> Plates { get; init; } = [];
+
+    /// <summary>
+    /// The world's tick the view was made at.
+    /// </summary>
+    public long Tick { get; init; }
 
     /// <summary>
     /// The view before the first tick.

@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.13.0",
+    "lines": [
+      "While guests and your own people eat, their dish stands on the table in front of them. Bakes show as a casserole, salads and skewers as grilled meat, and every other dish as a rice bowl for now."
+    ]
+  },
+  {
     "version": "0.12.0",
     "lines": [
       "The Serving Table has its own model.",

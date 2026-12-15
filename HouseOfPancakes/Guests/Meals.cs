@@ -285,7 +285,7 @@ public sealed class Meals(Dining dining, Func<string, string> nameOf, RngPurpose
     void Eat(World world, int slot, Diner diner, BuildSite table)
     {
         var cold = world.Characters.Cold(slot)!;
-        var meal = OwnDish(cold) is { } own ? (Store: cold.Inventory!, Dish: own) : Spare(world, table).FirstOrDefault();
+        var meal = MealOf(world, cold, table);
         if (meal.Dish is null)
         {
             world.Post($"{cold.Name} found no dish to eat.");
@@ -350,6 +350,24 @@ public sealed class Meals(Dining dining, Func<string, string> nameOf, RngPurpose
     #endregion
 
     #region Dishes
+
+    /// <summary>
+    /// The recipe key of the dish a seated diner eats, as <see cref="Eat"/> would pick it now; null before it sits, or with no dish to eat.
+    /// </summary>
+    public string? DishKeyOf(World world, Diner diner)
+    {
+        if (!diner.Sitting || diner.EatenAt < 0 || world.Buildings.Find(diner.Table) is not { } table) return null;
+        if (!world.Characters.TryResolveNext(world.LastingIds.Find(diner.Who), out int slot) || world.Characters.Cold(slot) is not { } cold)
+            return null;
+
+        return MealOf(world, cold, table).Dish is { } dish ? Dishes.KeyOf(dish) : null;
+    }
+
+    /// <summary>
+    /// The dish a diner eats and the store it comes from: its own, else the first spare one of the table's base; no dish when there is none.
+    /// </summary>
+    (Inventory Store, ItemInstance? Dish) MealOf(World world, CharacterCold cold, BuildSite table) =>
+        OwnDish(cold) is { } own ? (cold.Inventory!, own) : Spare(world, table).Select(m => (m.Store, (ItemInstance?)m.Dish)).FirstOrDefault();
 
     /// <summary>
     /// The first dish a character carries; null for none.

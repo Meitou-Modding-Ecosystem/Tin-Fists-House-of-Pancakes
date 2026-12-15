@@ -1,6 +1,9 @@
 {
   "blocks": {
     "dining-table-2": 2,
+    "dish-casserole": 5,
+    "dish-grilled-meat": 6,
+    "dish-rice-bowl": 7,
     "restaurant-stove": 1,
     "serving-table": 3,
     "serving-table-heat-lamp": 4,

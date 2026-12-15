@@ -76,7 +76,8 @@ The pieces sit in the RESTAURANT build menu and found a player outpost where the
 
 Own models (`Structures/`, docs/structures.md): `welcome-stand.glb` (block 0, building `900000-`), `restaurant-stove.glb` (block 1,
 `900100-`), `dining-table-2.glb` (block 2, `900200-`, turned 90 degrees so its place mats face front and back), `serving-table.glb` (block 3,
-`900300-`) and `serving-table-heat-lamp.glb` (block 4, `900400-`, the table and its lamp as two parts), imported into the deployed mod and unlocked by nothing on their own. A piece copies its model's building, keeping its stand-in's
+`900300-`), `serving-table-heat-lamp.glb` (block 4, `900400-`, the table and its lamp as two parts) and the dishes shown on the tables,
+`dish-casserole.glb`, `dish-grilled-meat.glb` and `dish-rice-bowl.glb` (blocks 5 to 7, `900500-` to `900700-`, 0.3 m long, no collision), imported into the deployed mod and unlocked by nothing on their own. A piece copies its model's building, keeping its stand-in's
 `construction` and `build materials`; where the data has no model (tests, tools reading the game alone) it copies the stand-in's look.
 The stove on its own model has three of the game's use nodes (`1183-gamedata.base`) 0.8 m in front of its centre, at its left, middle and
 right, so anyone using it (its store, a Use order) walks to the nearest one at the front; its cook stands at the middle one.
@@ -239,6 +240,15 @@ down there, as many as the table seats, while no guest group holds it:
   Then it gets up. No bill. With no dish left by then it gets up hungry and the player is told.
 - An order of the player's, a fight or anything else that takes a diner ends its meal. The table's panel shows how many eat there. Diners are
   saved.
+
+## Dishes on the table
+
+While a guest eats its order, or a squad diner its meal (the dish it carries, else the first spare one), the dish stands on the table in front
+of it (`Guests/Plates.cs`): on the line from the table's centre to the eater, its centre 0.25 m in from the table's edge as the game's
+footprint gives it, on the table's top (2 top 0.89 m, 4 top 1.0 m, 6 top 0.76 m above the table's base), the model's front (+Z) toward the
+eater. The look follows the dish's shape: a bake the casserole, a salad or skewer the grilled meat, any other the rice bowl. The simulation
+works the plates out at each check (every 30 ticks) and the mod's frame draws each look building (`ModMeshes.DrawBuilding`, manifest
+`apiVersion` 4) while the shown world's tick is within 4 checks of them. Nothing is saved: after a load the plates come back at the next check.
 
 ## Bills
 
