@@ -1,4 +1,5 @@
 using System.Numerics;
+using HouseOfPancakes.Recipes;
 using Meitou.Data;
 using Meitou.Data.Fcs;
 
@@ -56,9 +57,14 @@ static class KitchenRecords
     const float DishCharges = 2;
 
     /// <summary>
-    /// The stove's grid, in inventory cells: room for the nine ingredients of one dish and the dish.
+    /// The smallest the stove's grid gets, in inventory cells, whatever the ingredients' sizes.
     /// </summary>
-    const int StoveWidth = 8, StoveHeight = 8;
+    const int StoveMinimum = 8;
+
+    /// <summary>
+    /// The stove's <c>stackable bonus mult</c>: inside it each ingredient stacks five times as high as it does elsewhere.
+    /// </summary>
+    public const float StoveStack = 5;
 
     /// <summary>
     /// How far in front of its centre (local +Z) the stove's own model is worked from, in world units: its 0.63 m depth halved and half a metre
@@ -112,7 +118,9 @@ static class KitchenRecords
         var standIn = RecordKit.Model(game, FcsRecordType.Building, CookingStove, "Cooking Stove");
         var record = RecordKit.OnOwnLook(game, Ids.StoveLook, standIn, Ids.Stove, "Restaurant Stove", "functionality", "upgrades to", "produces");
         if (game.Find(Ids.StoveLook) is { Type: FcsRecordType.Building }) RecordKit.UseNodes(record, StoveFront, RecordKit.FacingIn, StoveSpots);
-        SetNoHauling(record, StoveWidth, StoveHeight);
+        var (width, height) = StoveGrid(game);
+        SetNoHauling(record, width, height);
+        record.Floats["stackable bonus mult"] = StoveStack;
         RecordKit.Listed(record,
             "A stove for cooking to order. Press Cooking grid to set the dish its cook makes, and give someone the Cook job here.");
         return record;
@@ -171,6 +179,18 @@ static class KitchenRecords
             RecordKit.UseNodes(record, StandSpot.Z, RecordKit.FacingOut, StandSpot.X);
         RecordKit.Listed(record, "Guests wait here to be seated. Press Serving Menu to choose the ingredients, the dishes and the opening hours.");
         return record;
+    }
+
+    /// <summary>
+    /// The stove's grid, in inventory cells: a dish of nine of the largest ingredient, three times the widest ingredient's footprint across and three
+    /// times the tallest's down (the base game's Wheatstraw and Water are 5x5, so 15x15), at least <see cref="StoveMinimum"/> each way.
+    /// </summary>
+    public static (int Width, int Height) StoveGrid(GameDatabase game)
+    {
+        var records = IngredientCatalogue.From(game).All.Select(i => game.Find(i.Id)).OfType<GameRecord>().ToList();
+        int width = records.Select(r => r.GetInt("inventory footprint width")).DefaultIfEmpty(0).Max();
+        int height = records.Select(r => r.GetInt("inventory footprint height")).DefaultIfEmpty(0).Max();
+        return (Math.Max(3 * width, StoveMinimum), Math.Max(3 * height, StoveMinimum));
     }
 
     /// <summary>
