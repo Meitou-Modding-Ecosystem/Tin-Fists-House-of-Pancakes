@@ -59,6 +59,22 @@ public static class Ids
     public const string HeatedServingTableLook = "900400-" + FileName;
 
     /// <summary>
+    /// The cactus casserole shown on a table while a bake is eaten: the building imported from <c>Structures/dish-casserole.glb</c> (block 5:
+    /// building 900500), drawn by the mod and never built.
+    /// </summary>
+    public const string CasseroleLook = "900500-" + FileName;
+
+    /// <summary>
+    /// The grilled meat platter shown while a salad or skewer is eaten: <c>Structures/dish-grilled-meat.glb</c> (block 6: building 900600).
+    /// </summary>
+    public const string GrilledMeatLook = "900600-" + FileName;
+
+    /// <summary>
+    /// The rice and vegetable bowl shown while any other dish is eaten: <c>Structures/dish-rice-bowl.glb</c> (block 7: building 900700).
+    /// </summary>
+    public const string RiceBowlLook = "900700-" + FileName;
+
+    /// <summary>
     /// The serving table's upgrade with a heat lamp, which keeps the dishes in it fresh twice as long (<c>BUILDING</c>).
     /// </summary>
     public const string HeatedServingTable = "19-" + FileName;

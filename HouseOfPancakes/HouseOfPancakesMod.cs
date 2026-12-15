@@ -69,6 +69,7 @@ public sealed class HouseOfPancakesMod : IMod, IModDataPhase
         context.AddUi(new WelcomeWindow(() => _latest, context.Enqueue, () => context.Tick));
         context.AddUi(new DishTooltip(() => _latest));
         context.AddUi(new GuestPanels(() => _latest));
+        context.AddFrame(new PlateDrawing(() => _latest, context.Meshes).Frame);
         context.AddDebugCommand("House of Pancakes: sample recipe names (count)", debug => Samples(debug, catalogue), hasField: true);
         context.AddDebugCommand("House of Pancakes: list ingredients", _ => Told(context, Ingredients(catalogue)));
         context.AddDebugCommand("House of Pancakes: send guests (kind)", debug => Send(context, debug), hasField: true);
