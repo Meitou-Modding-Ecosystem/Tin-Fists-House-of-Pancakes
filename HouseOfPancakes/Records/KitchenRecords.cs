@@ -107,17 +107,15 @@ static class KitchenRecords
     }
 
     /// <summary>
-    /// The serving table: the Small Table's look, a store for dishes only, where cooks leave dishes and servers take them.
+    /// The serving table: the Small Table's look, a store no hauler fills, where cooks leave dishes and servers take them. Not a store limited
+    /// to the dish: the game sizes a resource storage limited to one item as that item's footprint, which holds a single dish.
     /// </summary>
     static FcsRecord ServingTable(GameDatabase game)
     {
         var model = RecordKit.Model(game, FcsRecordType.Building, SmallTable, "Small Table");
         var record = RecordKit.Copy(model, Ids.ServingTable, "Serving Table", "functionality", "upgrades to", "produces");
-        record.Bools["has inventory"] = true;
-        RecordKit.Links(record, "functionality", (ResourceStorage, 0, 0));
-        RecordKit.Links(record, "limit inventory", (Ids.Dish, 0, 100));
-        SetGrid(record, TableWidth, TableHeight);
-        RecordKit.Listed(record, "Cooks set finished dishes down here and servers carry them to the tables. Holds dishes only.");
+        SetNoHauling(record, TableWidth, TableHeight);
+        RecordKit.Listed(record, "Cooks set dishes down here when a stove fills up, and servers carry them to the tables. Holds dishes only.");
         return record;
     }
 

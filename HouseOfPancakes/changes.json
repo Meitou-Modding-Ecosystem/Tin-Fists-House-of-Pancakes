@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.11.2",
+    "lines": [
+      "Cooks cook without a serving table. Dishes stay in the stove, and servers take them from there.",
+      "When a stove fills up, its cook carries the oldest dish to a serving table. Servers take the oldest dishes from serving tables first.",
+      "Serving tables hold many dishes instead of one."
+    ]
+  },
+  {
     "version": "0.11.1",
     "lines": [
       "The Restaurant Stove's panel has a Cook line that says what its cook is doing, or why it is doing nothing, such as which ingredient the base is short of."

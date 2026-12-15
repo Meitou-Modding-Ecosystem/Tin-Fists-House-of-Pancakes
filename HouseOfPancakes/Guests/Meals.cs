@@ -49,7 +49,8 @@ public sealed class Diner
 
 /// <summary>
 /// Squad meals (docs/house-of-pancakes.md "Squad meals"): the player's characters sent to a dining table by its Eat here button sit at its chairs
-/// (on the floor when there are too few) and each eats a dish, its own or one on the base's serving tables that no guest is waiting for. No bill.
+/// (on the floor when there are too few) and each eats a dish, its own or one in the base's serving tables or stoves that no guest is waiting
+/// for. No bill.
 /// The meal goal (task type 5305) holds them from the walk to the last bite: other mods read the meal by that row.
 /// </summary>
 public sealed class Meals(Dining dining, Func<string, string> nameOf, RngPurpose purpose = default) : IModGoal
@@ -356,15 +357,16 @@ public sealed class Meals(Dining dining, Func<string, string> nameOf, RngPurpose
     static ItemInstance? OwnDish(CharacterCold cold) => cold.Inventory?.Items.FirstOrDefault(Dishes.IsDish);
 
     /// <summary>
-    /// The dishes on the table's base's serving tables that no guest is waiting for, nearest table first: of each recipe, those past the number
-    /// ordered.
+    /// The dishes in the table's base's serving tables, then its stoves, that no guest is waiting for, nearest first: of each recipe, those past
+    /// the number ordered.
     /// </summary>
     IEnumerable<(Inventory Store, ItemInstance Dish)> Spare(World world, BuildSite table)
     {
         var wanted = dining.Wanted().ToDictionary(w => w.Key, w => w.Count, StringComparer.Ordinal);
         var servers = Base.PiecesOf(world, table)
-            .Where(p => p.Record == Ids.ServingTable)
-            .OrderBy(p => Base.Flat(p.Position, table.Position))
+            .Where(p => p.Record is Ids.ServingTable or Ids.Stove)
+            .OrderBy(p => p.Record == Ids.Stove)
+            .ThenBy(p => Base.Flat(p.Position, table.Position))
             .ThenBy(p => p.Id, StringComparer.Ordinal);
         foreach (var site in servers)
         {

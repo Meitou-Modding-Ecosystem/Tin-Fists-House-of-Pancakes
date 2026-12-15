@@ -14,10 +14,10 @@ namespace HouseOfPancakes.Cooking;
 public sealed record Leg(Vector3 Point, double Hours, Func<World, int, bool> Done, string? Bar = null);
 
 /// <summary>
-/// The cook's next errand at a stove (docs/house-of-pancakes.md "Cook"), worked out fresh each time: carry a dish to a serving table, fetch one
-/// missing ingredient from the base's stores into the stove (only when the base holds the whole recipe), or cook once everything is in it. The
-/// recipe is the oldest order the base's serving tables do not already cover and the base can make, else the stove's own recipe. Null when there
-/// is nothing to do.
+/// The cook's next errand at a stove (docs/house-of-pancakes.md "Cook"), worked out fresh each time: put away a dish in hand, clear the stove's
+/// oldest dish to a serving table when the stove is full, fetch one missing ingredient from the base's stores into the stove (only when the base
+/// holds the whole recipe), or cook once everything is in it, the dish going into the stove. The recipe is the oldest order the base's serving
+/// tables and stoves do not already cover and the base can make, else the stove's own recipe. Null when there is nothing to do.
 /// </summary>
 public sealed class CookPlan(PancakesSystem kitchen)
 {
@@ -43,18 +43,13 @@ public sealed class CookPlan(PancakesSystem kitchen)
     public (Queue<Leg>? Legs, string Why) Decide(World world, int slot, BuildSite stove)
     {
         var carried = Goods.Carried(world, slot);
-        if (carried?.Items.Find(Dishes.IsDish) is { } held)
-        {
-            var serve = Queue(Serve(world, stove, held));
-            return (serve, serve is null ? "Holding a dish. No serving table has room" : "Taking a dish to a serving table");
-        }
-
         if (Goods.StoreOf(world, stove) is not { } larder) return (null, "The stove has no store");
+        if (carried?.Items.Find(Dishes.IsDish) is { } held) return PutAway(world, stove, larder, held);
         if (Recipe(world, stove, larder, carried) is not { } grid) return (null, "No orders and no recipe set on the stove");
 
         string dish = NameOf(grid);
         if (Dishes.Make(world, grid, kitchen.Catalogue) is not { } probe) return (null, $"Can't make {dish}");
-        if (Base.TableFor(world, stove, probe) is null) return (null, "No serving table in this base has room");
+        if (Full(world, grid, larder, probe) && Dishes.Oldest(larder.Items.Where(Dishes.IsDish)) is { } oldest) return Clear(world, stove, oldest);
 
         var missing = Missing(grid, larder);
         if (missing is null) return (Queue(Cook(stove, grid)), $"Cooking {dish}");
@@ -65,6 +60,37 @@ public sealed class CookPlan(PancakesSystem kitchen)
             return (null, $"Short of {IngredientName(shortOf.Ingredient)} for {dish}: {shortOf.Have} of {shortOf.Need} in the base's stores");
 
         return (Queue(Fetch(world, stove, ingredient, lacking), Stock(stove, grid)), $"Fetching {IngredientName(ingredient)} for {dish}");
+    }
+
+    /// <summary>
+    /// A dish in the cook's hands goes to the nearest serving table with room, else back into the stove.
+    /// </summary>
+    static (Queue<Leg>? Legs, string Why) PutAway(World world, BuildSite stove, Inventory larder, ItemInstance held)
+    {
+        if (Queue(Serve(world, stove, held)) is { } serve) return (serve, "Taking a dish to a serving table");
+        if (larder.HasRoomFor(held)) return (Queue(Return(stove)), "Putting a dish in the stove");
+
+        return (null, "Holding a dish. The stove is full and no serving table has room");
+    }
+
+    /// <summary>
+    /// Takes the stove's oldest dish to the nearest serving table with room, to make room in the stove.
+    /// </summary>
+    static (Queue<Leg>? Legs, string Why) Clear(World world, BuildSite stove, ItemInstance oldest)
+    {
+        if (Serve(world, stove, oldest) is not { } serve) return (null, "The stove is full of dishes and no serving table has room");
+
+        return (Queue(Unload(stove), serve), "Taking a dish from the stove to a serving table");
+    }
+
+    /// <summary>
+    /// Whether the stove has no room for the next dish, or for the next ingredient the recipe lacks.
+    /// </summary>
+    static bool Full(World world, RecipeGrid grid, Inventory larder, ItemInstance probe)
+    {
+        if (!larder.HasRoomFor(probe)) return true;
+
+        return Missing(grid, larder) is ({ } ingredient, _) && Goods.Make(world, ingredient) is { } unit && !larder.HasRoomFor(unit);
     }
 
     /// <summary>
@@ -114,6 +140,16 @@ public sealed class CookPlan(PancakesSystem kitchen)
     }
 
     /// <summary>
+    /// Picks the stove's oldest dish into the cook's hands.
+    /// </summary>
+    static Leg Unload(BuildSite stove) => new(AtStove(stove), Handling, (w, s) => PickDish(w, s, stove));
+
+    /// <summary>
+    /// Puts the held dish back into the stove.
+    /// </summary>
+    static Leg Return(BuildSite stove) => new(AtStove(stove), Handling, (w, s) => Put(w, s, stove));
+
+    /// <summary>
     /// Puts the carried ingredients the recipe still lacks into the stove.
     /// </summary>
     static Leg Stock(BuildSite stove, RecipeGrid grid) => new(AtStove(stove), Handling, (w, s) => Load(w, s, stove, grid));
@@ -133,15 +169,34 @@ public sealed class CookPlan(PancakesSystem kitchen)
     #region Done
 
     /// <summary>
-    /// Puts the held dish on the table; false when it is gone or the table is full.
+    /// Puts the held dish in a serving table or the stove; false when it is gone or there is no room.
     /// </summary>
-    static bool Put(World world, int slot, BuildSite table)
+    static bool Put(World world, int slot, BuildSite holder)
     {
-        if (Goods.Carried(world, slot) is not { } carried || Goods.StoreOf(world, table) is not { } store) return false;
+        if (Goods.Carried(world, slot) is not { } carried || Goods.StoreOf(world, holder) is not { } store) return false;
         if (carried.Items.Find(Dishes.IsDish) is not { } dish || !store.HasRoomFor(dish)) return false;
 
         carried.Remove(dish);
         store.Add(dish);
+        world.Machines.Touch();
+        return true;
+    }
+
+    /// <summary>
+    /// Picks the stove's oldest dish into the cook's hands; false when there is none or no room.
+    /// </summary>
+    static bool PickDish(World world, int slot, BuildSite stove)
+    {
+        if (Goods.Carried(world, slot) is not { } carried || Goods.StoreOf(world, stove) is not { } larder) return false;
+        if (Dishes.Oldest(larder.Items.Where(Dishes.IsDish)) is not { } dish) return false;
+
+        larder.Remove(dish);
+        if (!carried.Add(dish))
+        {
+            larder.Add(dish);
+            return false;
+        }
+
         world.Machines.Touch();
         return true;
     }
@@ -174,12 +229,13 @@ public sealed class CookPlan(PancakesSystem kitchen)
     }
 
     /// <summary>
-    /// Uses up the recipe's ingredients in the stove and puts the dish in the cook's hands; false when an ingredient went missing meanwhile.
+    /// Uses up the recipe's ingredients in the stove and puts the dish in the stove (in the cook's hands when the stove has no room); false when an
+    /// ingredient went missing meanwhile.
     /// </summary>
     bool Cooked(World world, int slot, BuildSite stove, RecipeGrid grid)
     {
         if (Goods.StoreOf(world, stove) is not { } larder || Missing(grid, larder) is not null) return false;
-        if (Goods.Carried(world, slot) is not { } carried || Dishes.Make(world, grid, kitchen.Catalogue) is not { } dish) return false;
+        if (Dishes.Make(world, grid, kitchen.Catalogue) is not { } dish) return false;
 
         foreach (var (ingredient, need) in Needs(grid))
         {
@@ -187,7 +243,7 @@ public sealed class CookPlan(PancakesSystem kitchen)
         }
 
         Dishes.Stamp(dish, world.GameHours);
-        if (!carried.Add(dish)) larder.Add(dish);
+        if (!larder.Add(dish)) Goods.Carried(world, slot)?.Add(dish);
         kitchen.Cooked(grid.Key);
         world.Machines.Touch();
         return true;
