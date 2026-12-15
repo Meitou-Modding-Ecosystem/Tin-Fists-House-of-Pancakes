@@ -25,6 +25,12 @@ static class KitchenRecords
     const string SmallTable = "3471-otto.mod";
 
     /// <summary>
+    /// What the heat lamp upgrade adds to the serving table's cost: the game's Electrical Components, Iron Plates and Copper Alloy Plates, and how
+    /// many of each (the owner's numbers).
+    /// </summary>
+    static readonly (string Item, int Count)[] HeatLampCost = [("42164-gamedata.base", 1), ("42159-gamedata.base", 1), ("42160-gamedata.base", 2)];
+
+    /// <summary>
     /// The game's Resource storage functionality: a store limited by <c>limit inventory</c> or <c>itemtype limit</c>.
     /// </summary>
     const string ResourceStorage = "1518-gamedata.base";
@@ -72,9 +78,10 @@ static class KitchenRecords
     const int TableWidth = 8, TableHeight = 8;
 
     /// <summary>
-    /// The dish, the stove and the serving table.
+    /// The dish, the stove, the serving table and its heat lamp upgrade.
     /// </summary>
-    public static IEnumerable<FcsRecord> Build(GameDatabase game) => [Dish(game), Stove(game), ServingTable(game), WelcomeStand(game)];
+    public static IEnumerable<FcsRecord> Build(GameDatabase game) =>
+        [Dish(game), Stove(game), ServingTable(game), HeatedServingTable(game), WelcomeStand(game)];
 
     /// <summary>
     /// The dish: the Foodcube's look and fields, food, made by no game recipe (only the stove makes it), one per stack since each carries its
@@ -107,15 +114,40 @@ static class KitchenRecords
     }
 
     /// <summary>
-    /// The serving table: the Small Table's look, a store no hauler fills, where cooks leave dishes and servers take them. Not a store limited
+    /// The serving table: its own model when the deployed data has it, else the Small Table's look, at the Small Table's build cost; a store no
+    /// hauler fills, where cooks leave dishes and servers take them, upgraded in place to <see cref="HeatedServingTable"/>. Not a store limited
     /// to the dish: the game sizes a resource storage limited to one item as that item's footprint, which holds a single dish.
     /// </summary>
     static FcsRecord ServingTable(GameDatabase game)
     {
-        var model = RecordKit.Model(game, FcsRecordType.Building, SmallTable, "Small Table");
-        var record = RecordKit.Copy(model, Ids.ServingTable, "Serving Table", "functionality", "upgrades to", "produces");
-        SetNoHauling(record, TableWidth, TableHeight);
+        var record = TableOf(game, Ids.ServingTableLook, Ids.ServingTable, "Serving Table");
+        RecordKit.Links(record, "upgrades to", (Ids.HeatedServingTable, 0, 0));
         RecordKit.Listed(record, "Cooks set dishes down here when a stove fills up, and servers carry them to the tables. Holds dishes only.");
+        return record;
+    }
+
+    /// <summary>
+    /// The serving table with a heat lamp: the serving table's store on its own model (with the lamp), costing the serving table's goods and
+    /// the lamp's (<see cref="HeatLampCost"/>), so upgrading a serving table owes only the lamp.
+    /// </summary>
+    static FcsRecord HeatedServingTable(GameDatabase game)
+    {
+        var record = TableOf(game, Ids.HeatedServingTableLook, Ids.HeatedServingTable, "Serving Table with Heat Lamp");
+        if (!record.References.TryGetValue("construction", out var cost)) record.References["construction"] = cost = [];
+        foreach (var (item, count) in HeatLampCost) cost.Add(new FcsReference(item, count, 0, 0));
+
+        RecordKit.Listed(record, "A serving table under a heat lamp. Dishes kept here stay fresh twice as long. Holds dishes only.");
+        return record;
+    }
+
+    /// <summary>
+    /// A serving table on <paramref name="look"/> (the Small Table's when the data lacks it), an 8x8 store no hauler fills.
+    /// </summary>
+    static FcsRecord TableOf(GameDatabase game, string look, string id, string name)
+    {
+        var standIn = RecordKit.Model(game, FcsRecordType.Building, SmallTable, "Small Table");
+        var record = RecordKit.OnOwnLook(game, look, standIn, id, name, "functionality", "upgrades to", "produces");
+        SetNoHauling(record, TableWidth, TableHeight);
         return record;
     }
 

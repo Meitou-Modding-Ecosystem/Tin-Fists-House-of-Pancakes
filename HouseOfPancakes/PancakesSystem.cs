@@ -59,6 +59,11 @@ public sealed class PancakesSystem(
     readonly WorkBars _bars = new();
 
     /// <summary>
+    /// Keeps the dishes under heat lamps fresh longer.
+    /// </summary>
+    readonly HeatLamps _lamps = new();
+
+    /// <summary>
     /// The latest tick seen, which an order is noted at.
     /// </summary>
     long _tick;
@@ -190,6 +195,7 @@ public sealed class PancakesSystem(
     {
         if (world.Tick % CheckEveryTicks != 0) return;
 
+        _lamps.Step(world);
         CookJobs.Step(world);
         _bars.Show(world, CookJobs.Bars(world));
         _stewards.Step(world);

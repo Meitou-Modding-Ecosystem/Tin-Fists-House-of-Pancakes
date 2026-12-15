@@ -364,8 +364,8 @@ public sealed class Meals(Dining dining, Func<string, string> nameOf, RngPurpose
     {
         var wanted = dining.Wanted().ToDictionary(w => w.Key, w => w.Count, StringComparer.Ordinal);
         var servers = Base.PiecesOf(world, table)
-            .Where(p => p.Record is Ids.ServingTable or Ids.Stove)
-            .OrderBy(p => p.Record == Ids.Stove)
+            .Where(p => Base.HoldsDishes(p.Record))
+            .OrderBy(p => !Base.IsServingTable(p.Record))
             .ThenBy(p => Base.Flat(p.Position, table.Position))
             .ThenBy(p => p.Id, StringComparer.Ordinal);
         foreach (var site in servers)

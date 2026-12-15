@@ -60,6 +60,7 @@ public sealed class RecordTests
     [Theory]
     [InlineData(Ids.Stove)]
     [InlineData(Ids.ServingTable)]
+    [InlineData(Ids.HeatedServingTable)]
     [InlineData(Ids.WelcomeStand)]
     [InlineData(Ids.Table2)]
     [InlineData(Ids.Table4)]
@@ -92,6 +93,36 @@ public sealed class RecordTests
         Assert.Equal(4, research.Ints["time"]);
         Assert.Equal([("16855-nodes_otto1.mod", 3)], research.GetReferences("cost").Select(l => (l.TargetStringId, l.Values.Value0)));
         Assert.Equal([Ids.CulinaryResearch], research.GetReferences("requirements").Select(l => l.TargetStringId));
+    }
+
+    [Fact]
+    public void Heat_lamps_follow_culinary_arts_for_one_book_and_four_hours()
+    {
+        var research = Game().Find(Ids.HeatLampResearch)!;
+
+        Assert.Equal(1, research.Ints["level"]);
+        Assert.Equal(4, research.Ints["time"]);
+        Assert.Equal([("16855-nodes_otto1.mod", 1)], research.GetReferences("cost").Select(l => (l.TargetStringId, l.Values.Value0)));
+        Assert.Equal([Ids.CulinaryResearch], research.GetReferences("requirements").Select(l => l.TargetStringId));
+        Assert.Equal([Ids.HeatedServingTable], research.GetReferences("enable buildings").Select(l => l.TargetStringId));
+    }
+
+    [Fact]
+    public void The_serving_table_upgrades_to_a_heat_lamp_table_that_adds_the_lamps_goods()
+    {
+        var game = Game();
+        var table = game.Find(Ids.ServingTable)!;
+        var heated = game.Find(Ids.HeatedServingTable)!;
+
+        Assert.Equal([Ids.HeatedServingTable], table.GetReferences("upgrades to").Select(l => l.TargetStringId));
+        Assert.Empty(heated.GetReferences("upgrades to"));
+        Assert.Equal(table.Ints.GetValueOrDefault("build materials"), heated.Ints.GetValueOrDefault("build materials"));
+
+        var added = heated.GetReferences("construction").Select(l => (l.TargetStringId, l.Values.Value0))
+            .Except(table.GetReferences("construction").Select(l => (l.TargetStringId, l.Values.Value0)));
+        Assert.Equal([("42164-gamedata.base", 1), ("42159-gamedata.base", 1), ("42160-gamedata.base", 2)], added);
+        Assert.Equal((8, 8), MachineData.StorageGrid(game, heated));
+        Assert.Equal((int)FcsRecordType.Building, heated.Ints["itemtype limit"]);
     }
 
     [Theory]

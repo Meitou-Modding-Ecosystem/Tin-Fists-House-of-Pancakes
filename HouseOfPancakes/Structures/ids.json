@@ -2,6 +2,8 @@
   "blocks": {
     "dining-table-2": 2,
     "restaurant-stove": 1,
+    "serving-table": 3,
+    "serving-table-heat-lamp": 4,
     "welcome-stand": 0
   }
 }

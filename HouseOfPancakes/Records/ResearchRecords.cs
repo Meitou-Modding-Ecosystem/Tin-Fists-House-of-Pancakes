@@ -3,8 +3,8 @@ using Meitou.Data.Fcs;
 namespace HouseOfPancakes.Records;
 
 /// <summary>
-/// The research tree (docs/house-of-pancakes.md "Research"): Culinary Arts, then Mixology after it. Both are first bench projects paid in books,
-/// as the game's own Cooking is.
+/// The research tree (docs/house-of-pancakes.md "Research"): Culinary Arts, then Mixology and Heat Lamps after it. All are first bench projects
+/// paid in books, as the game's own Cooking is.
 /// </summary>
 static class ResearchRecords
 {
@@ -33,6 +33,8 @@ static class ResearchRecords
             "Cooking for paying guests. Unlocks the restaurant stove, the serving table, the welcome stand, the dining tables and their seats."),
         new(Ids.MixologyResearch, "Mixology", 1, 4, 3, [Ids.CulinaryResearch], [],
             "Mixing drinks worth paying for. Unlocks serving drinks."),
+        new(Ids.HeatLampResearch, "Heat Lamps", 1, 4, 1, [Ids.CulinaryResearch], [Ids.HeatedServingTable],
+            "Lamps that keep plated food warm. Upgrades a serving table so its dishes stay fresh twice as long."),
     ];
 
     /// <summary>

@@ -28,6 +28,24 @@ public sealed class DishTests
     }
 
     [Fact]
+    public void Hours_under_a_heat_lamp_age_a_dish_at_half_the_rate()
+    {
+        var cold = Dish(Toast);
+        var warm = Dish(Toast);
+        Dishes.Stamp(cold, 10);
+        Dishes.Stamp(warm, 10);
+        Dishes.Warm(warm, 4);
+        Dishes.Warm(warm, 2);
+
+        Assert.Equal(6, Dishes.WarmHours(warm));
+        Assert.Equal(13, Dishes.FreshFrom(warm));
+        Assert.False(Dishes.IsFresh(cold, 16, 4));
+        Assert.True(Dishes.IsFresh(warm, 16, 4));
+        Assert.False(Dishes.IsFresh(warm, 17.5, 4));
+        Assert.Same(cold, Dishes.Oldest([warm, cold]));
+    }
+
+    [Fact]
     public void Only_a_dish_record_has_a_recipe()
     {
         var other = new ItemInstance { Record = "bread" };

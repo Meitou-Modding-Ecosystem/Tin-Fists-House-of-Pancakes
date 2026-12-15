@@ -37,7 +37,7 @@ public static class Base
     {
         foreach (var site in PiecesOf(world, stove).OrderBy(s => Flat(s.Position, stove.Position)))
         {
-            if (site.Record is Ids.Stove or Ids.ServingTable) continue;
+            if (site.Record == Ids.Stove || IsServingTable(site.Record)) continue;
             if (world.Machines.Find(site.Id) is not { Data.IsStorage: true, Storage: { } store }) continue;
             if (Goods.Count(store, record) > 0) yield return (site, store);
         }
@@ -67,7 +67,7 @@ public static class Base
     /// </summary>
     public static BuildSite? TableFor(World world, BuildSite stove, ItemInstance dish) =>
         PiecesOf(world, stove)
-            .Where(site => site.Record == Ids.ServingTable)
+            .Where(site => IsServingTable(site.Record))
             .OrderBy(site => Flat(site.Position, stove.Position))
             .FirstOrDefault(site => Goods.StoreOf(world, site)?.HasRoomFor(dish) == true);
 
@@ -78,13 +78,13 @@ public static class Base
     public static IEnumerable<(BuildSite Site, ItemInstance Dish)> DishesOf(World world, BuildSite piece, string key)
     {
         var held = new List<(BuildSite Site, ItemInstance Dish)>();
-        foreach (var site in PiecesOf(world, piece).Where(p => p.Record is Ids.ServingTable or Ids.Stove))
+        foreach (var site in PiecesOf(world, piece).Where(p => HoldsDishes(p.Record)))
         {
             if (OldestOf(world, site, key) is { } dish) held.Add((site, dish));
         }
 
         return held
-            .OrderBy(h => h.Site.Record == Ids.Stove)
+            .OrderBy(h => !IsServingTable(h.Site.Record))
             .ThenBy(h => Dishes.Age(h.Dish))
             .ThenBy(h => Flat(h.Site.Position, piece.Position));
     }
@@ -100,8 +100,18 @@ public static class Base
     /// </summary>
     public static int DishCount(World world, BuildSite piece, string key) =>
         PiecesOf(world, piece)
-            .Where(p => p.Record is Ids.ServingTable or Ids.Stove)
+            .Where(p => HoldsDishes(p.Record))
             .Sum(p => Goods.StoreOf(world, p)?.Items.Count(i => Dishes.KeyOf(i) == key) ?? 0);
+
+    /// <summary>
+    /// Whether a record is a serving table, with or without its heat lamp.
+    /// </summary>
+    public static bool IsServingTable(string record) => record is Ids.ServingTable or Ids.HeatedServingTable;
+
+    /// <summary>
+    /// Whether a record keeps dishes: a serving table or a stove.
+    /// </summary>
+    public static bool HoldsDishes(string record) => record == Ids.Stove || IsServingTable(record);
 
     /// <summary>
     /// Where a worker stands to use a piece: in front of it.
