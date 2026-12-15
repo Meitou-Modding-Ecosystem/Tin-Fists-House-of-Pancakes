@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.13.2",
+    "lines": [
+      "The Serving Table and the Serving Table with Heat Lamp are 20% bigger."
+    ]
+  },
+  {
     "version": "0.13.1",
     "lines": [
       "Toasts now show as flapjacks on the table, and tacos as tacos."
