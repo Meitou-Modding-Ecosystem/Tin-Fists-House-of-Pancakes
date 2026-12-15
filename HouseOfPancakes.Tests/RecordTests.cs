@@ -1,3 +1,6 @@
+using System.Buffers.Binary;
+using HouseOfPancakes.Cooking;
+using HouseOfPancakes.Recipes;
 using HouseOfPancakes.Records;
 using Meitou.Content;
 using Meitou.Data;
@@ -35,6 +38,33 @@ public sealed class RecordTests
         Assert.Equal(3, dish.Ints["item function"]);
         Assert.Equal(1, dish.Ints["stackable"]);
         Assert.Empty(dish.GetReferences("ingredients"));
+    }
+
+    [Fact]
+    public void Every_dish_kind_is_a_dish_with_its_own_icon_in_the_mods_items_folder()
+    {
+        var game = Game();
+
+        foreach (var kind in DishKinds.All)
+        {
+            var dish = game.Find(kind.Record)!;
+            string file = $"houseofpancakes-dish-{kind.Icon}.png";
+
+            Assert.Equal("Dish", dish.Name);
+            Assert.Equal(3, dish.Ints["item function"]);
+            Assert.Equal($@".\mods\{KitchenRecords.ModFolder}\items\icons\{file}", dish.Filenames["icon"]);
+            Assert.False(dish.Bools["auto icon image"]);
+            Assert.Equal((dish.Ints["inventory footprint width"] * 50, dish.Ints["inventory footprint height"] * 50), PngSize(Icon(file)));
+        }
+    }
+
+    [Fact]
+    public void The_dish_kinds_are_no_ingredients_but_the_first_dish_record_stays_one()
+    {
+        var catalogue = IngredientCatalogue.From(Game());
+
+        Assert.NotNull(catalogue.Find(Ids.Dish));
+        Assert.All(DishKinds.All.Skip(1), kind => Assert.Null(catalogue.Find(kind.Record)));
     }
 
     [Fact]
@@ -316,4 +346,27 @@ public sealed class RecordTests
     /// The loaded game, or a skip without an install.
     /// </summary>
     static GameDatabase Game() => Installed.Game();
+
+    /// <summary>
+    /// A file of the mod's items/icons folder, found walking up from the test's output folder.
+    /// </summary>
+    static string Icon(string file)
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            string path = Path.Combine(dir.FullName, "HouseOfPancakes", "items", "icons", file);
+            if (File.Exists(path)) return path;
+        }
+
+        throw new FileNotFoundException(file);
+    }
+
+    /// <summary>
+    /// A PNG's width and height, from its header.
+    /// </summary>
+    static (int Width, int Height) PngSize(string path)
+    {
+        var header = File.ReadAllBytes(path).AsSpan(16, 8);
+        return (BinaryPrimitives.ReadInt32BigEndian(header), BinaryPrimitives.ReadInt32BigEndian(header[4..]));
+    }
 }

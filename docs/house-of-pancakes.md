@@ -62,6 +62,7 @@ these ids.
 | Record | Id | Made from | What it is |
 | --- | --- | --- | --- |
 | Dish | `1-HouseOfPancakes.mod` | Foodcube (`43959-rebirth.mod`) | food made only by the stove, one per stack; each carries its recipe |
+| Dish (casserole, grilled meat, flapjacks, taco) | `2-` to `5-HouseOfPancakes.mod` | Foodcube | the same, one record per dish kind for its icon (Dishes below); not ingredients |
 | Restaurant Stove | `10-HouseOfPancakes.mod` | its own model, the Cooking Stove's (`1944-gamedata.base`) cost | a store no hauler fills (`itemtype limit` BUILDING): only its cook puts ingredients in. Its grid holds a dish of nine of the largest ingredient (3 x the widest ingredient's footprint across, 3 x the tallest's down, at least 8: 15x15 in the base game, Wheatstraw and Water being 5x5), and ingredients stack 5 times as high in it (`stackable bonus mult` 5) |
 | Serving Table | `11-HouseOfPancakes.mod` | its own model, Small Table's (`3471-otto.mod`) cost | an 8x8 store no hauler fills; only cooks put dishes in. `upgrades to` the next row |
 | Serving Table with Heat Lamp | `19-HouseOfPancakes.mod` | its own model, Small Table's cost plus 1 Electrical Components (`42164-gamedata.base`), 1 Iron Plates (`42159-gamedata.base`), 2 Copper Alloy Plates (`42160-gamedata.base`) | the Serving Table's store, a power consumer drawing 5 (`power output` -5); dishes in it stay fresh twice as long while powered (Heat lamps below) |
@@ -141,6 +142,13 @@ something else.
 A dish is a Dish item whose tag (under `house.of.pancakes`) holds its recipe's key. Its charges are the recipe's nutrition, so eating it feeds
 what its ingredients would. A trader prices it as the Dish record scaled to the recipe's worth (`PancakesSystem.Price`). Its tooltip shows the
 recipe's name from the save's book and its worth. A recipe cooked for the first time enters the book.
+
+The dish's record follows its shape, as its look on the table does: a bake is the casserole (`2-`), a salad or skewer the grilled meat (`3-`),
+a toast or odd toast the flapjacks (`4-`), a taco or odd taco the taco (`5-`), any other the rice bowl (`1-`, which dishes cooked before the
+kinds keep) (`Cooking/DishKinds.cs`). Each record names its own icon, `.\mods\HouseOfPancakes\items\icons\houseofpancakes-dish-<kind>.png`
+with `auto icon image` off; the game finds it by file name in its Icons group, which the mod's `items/icons` folder joins. `tools/make-icons.py`
+makes the icons from `art/icons/dish-<kind>.png`, fitted into the Foodcube's 3x2 inventory footprint at 50 px a cell. On the ground or in a
+hand every kind still shows the Foodcube's model.
 
 ## Welcome stand
 

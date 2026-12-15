@@ -17,6 +17,12 @@ public static class Ids
     public const string Dish = "1-" + FileName;
 
     /// <summary>
+    /// The dishes of their own kind (<c>ITEM</c>, the Dish's copies with their own icons; <c>Cooking/DishKinds.cs</c>): casserole (a bake),
+    /// grilled meat (a salad or skewer), flapjacks (a toast) and taco.
+    /// </summary>
+    public const string CasseroleDish = "2-" + FileName, GrilledMeatDish = "3-" + FileName, FlapjackDish = "4-" + FileName, TacoDish = "5-" + FileName;
+
+    /// <summary>
     /// The kitchen stove the grid window sets and a cook works (<c>BUILDING</c>).
     /// </summary>
     public const string Stove = "10-" + FileName;

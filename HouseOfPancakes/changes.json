@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.13.5",
+    "lines": [
+      "Dishes show their own inventory icons: casserole, grilled meat, flapjacks, taco and rice bowl."
+    ]
+  },
+  {
     "version": "0.13.4",
     "lines": [
       "The Restaurant Stove is 20% bigger."
