@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.12.0",
+    "lines": [
+      "The Serving Table has its own model.",
+      "New research Heat Lamps (1 book, 4 hours, after Culinary Arts) lets you upgrade a Serving Table with a heat lamp for 1 electrical components, 1 iron plate and 2 copper alloy plates. The lamp draws 5 power, and while it has power the dishes kept under it stay fresh twice as long."
+    ]
+  },
+  {
     "version": "0.11.2",
     "lines": [
       "Cooks cook without a serving table. Dishes stay in the stove, and servers take them from there.",

@@ -198,6 +198,56 @@ public sealed class CookTests
         Assert.Null(rig.Plan());
     }
 
+    [Fact]
+    public void A_heat_lamp_table_warms_its_dishes_by_the_hours_between_checks()
+    {
+        var rig = new Rig(heated: true);
+        var dish = rig.Dish(rig.Table, 1);
+        rig.Powered(rig.Table, 1);
+        var lamps = new HeatLamps();
+
+        rig.World.GameHours = 2;
+        lamps.Step(rig.World);
+        rig.World.GameHours = 3.5;
+        lamps.Step(rig.World);
+
+        Assert.Equal(1.5, Dishes.WarmHours(dish), 6);
+        Assert.Equal(rig.Table.Id, Base.DishesOf(rig.World, rig.Stove, rig.Grid.Key).First().Site.Id);
+    }
+
+    [Fact]
+    public void A_heat_lamp_warms_by_its_power_share_and_not_at_all_without_power()
+    {
+        var rig = new Rig(heated: true);
+        var dish = rig.Dish(rig.Table, 1);
+        var lamps = new HeatLamps();
+        lamps.Step(rig.World);
+
+        rig.World.GameHours += 2;
+        lamps.Step(rig.World);
+        Assert.Equal(0, Dishes.WarmHours(dish));
+
+        rig.Powered(rig.Table, 0.5f);
+        rig.World.GameHours += 2;
+        lamps.Step(rig.World);
+        Assert.Equal(1, Dishes.WarmHours(dish), 6);
+    }
+
+    [Fact]
+    public void A_plain_serving_table_warms_nothing()
+    {
+        var rig = new Rig();
+        var dish = rig.Dish(rig.Table, 1);
+        rig.Powered(rig.Table, 1);
+        var lamps = new HeatLamps();
+
+        lamps.Step(rig.World);
+        rig.World.GameHours += 2;
+        lamps.Step(rig.World);
+
+        Assert.Equal(0, Dishes.WarmHours(dish));
+    }
+
     /// <summary>
     /// A world on the installed game with a stove (set to bread beside raw meat), a store and a serving table in outpost 1.
     /// </summary>
@@ -209,7 +259,7 @@ public sealed class CookTests
         public readonly BuildSite Stove, Store, Table;
         public readonly string Bread, Meat;
 
-        public Rig(bool table = true, bool recipe = true)
+        public Rig(bool table = true, bool recipe = true, bool heated = false)
         {
             var game = Installed.Game();
             var constants = GameConstants.FromDatabase(game);
@@ -223,7 +273,7 @@ public sealed class CookTests
 
             Stove = Site("stove", Ids.Stove, new Vector3(0, 0, 0));
             Store = Site("store", StoreRecord(game), new Vector3(200, 0, 0));
-            Table = Site("table", table ? Ids.ServingTable : StoreRecord(game), new Vector3(0, 0, 200));
+            Table = Site("table", table ? heated ? Ids.HeatedServingTable : Ids.ServingTable : StoreRecord(game), new Vector3(0, 0, 200));
 
             Grid = new RecipeGrid([Bread, Meat, null, null, null, null, null, null, null]);
             Kitchen.Inputs(World, recipe ? [new SetStoveRecipeCommand(Stove.Id, Grid.Key) { Tick = 1 }] : []);
@@ -243,6 +293,16 @@ public sealed class CookTests
             Dishes.Stamp(dish, hour);
             Assert.True(World.Machines.Find(site.Id)!.Storage!.Add(dish));
             return dish;
+        }
+
+        /// <summary>
+        /// Gives a piece's machine power at <paramref name="share"/> of its draw, as the game's power frame would.
+        /// </summary>
+        public void Powered(BuildSite site, float share)
+        {
+            var machine = World.Machines.Find(site.Id)!;
+            machine.HasPower = true;
+            machine.Power = share;
         }
 
         /// <summary>

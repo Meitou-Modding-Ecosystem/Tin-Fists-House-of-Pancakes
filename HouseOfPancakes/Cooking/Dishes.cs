@@ -9,7 +9,7 @@ namespace HouseOfPancakes.Cooking;
 
 /// <summary>
 /// Cooked dishes (docs/house-of-pancakes.md "Dishes"): one Dish record for every recipe, the recipe's key kept in the item's tag under the mod's id,
-/// its hunger points in the item's charges, and the game hour it was cooked in a second tag.
+/// its hunger points in the item's charges, the game hour it was cooked in a second tag and the hours it has spent under a heat lamp in a third.
 /// </summary>
 public static class Dishes
 {
@@ -17,6 +17,16 @@ public static class Dishes
     /// The tag the game hour a dish was cooked is kept under.
     /// </summary>
     public const string CookedTag = HouseOfPancakesMod.Id + ".cooked";
+
+    /// <summary>
+    /// The tag the hours a dish has spent under a heat lamp are kept under.
+    /// </summary>
+    public const string WarmTag = HouseOfPancakesMod.Id + ".warm";
+
+    /// <summary>
+    /// How many times longer a dish stays fresh under a heat lamp (the owner's number).
+    /// </summary>
+    public const double HeatLampSlowdown = 2;
 
     /// <summary>
     /// Notes the game hour a dish was cooked.
@@ -30,14 +40,38 @@ public static class Dishes
         double.TryParse(dish.TagOf(CookedTag), NumberStyles.Float, CultureInfo.InvariantCulture, out double hour) ? hour : double.NaN;
 
     /// <summary>
-    /// The oldest of some dishes (one with no cooking hour counts as oldest), or null for none.
+    /// The hours a dish has spent under a heat lamp (0 for none).
+    /// </summary>
+    public static double WarmHours(ItemInstance dish) =>
+        double.TryParse(dish.TagOf(WarmTag), NumberStyles.Float, CultureInfo.InvariantCulture, out double hours) ? hours : 0;
+
+    /// <summary>
+    /// Adds <paramref name="hours"/> under a heat lamp to a dish.
+    /// </summary>
+    public static void Warm(ItemInstance dish, double hours) =>
+        dish.SetTag(WarmTag, (WarmHours(dish) + hours).ToString("R", CultureInfo.InvariantCulture));
+
+    /// <summary>
+    /// The game hour a dish's freshness counts from: its cooking hour, later by the share of its heat lamp hours that did not age it (half of
+    /// them when the lamp doubles freshness); NaN when its cooking hour is unknown.
+    /// </summary>
+    public static double FreshFrom(ItemInstance dish) => CookedAt(dish) + WarmHours(dish) * (1 - 1 / HeatLampSlowdown);
+
+    /// <summary>
+    /// Whether a dish is still fresh at <paramref name="hour"/>: its freshness counts from within <paramref name="freshHours"/> of it.
+    /// </summary>
+    public static bool IsFresh(ItemInstance dish, double hour, double freshHours) =>
+        FreshFrom(dish) is var from && !double.IsNaN(from) && hour - from <= freshHours;
+
+    /// <summary>
+    /// The stalest of some dishes (one with no cooking hour counts as stalest), or null for none.
     /// </summary>
     public static ItemInstance? Oldest(IEnumerable<ItemInstance> dishes) => dishes.MinBy(Age);
 
     /// <summary>
-    /// A dish's cooking hour for putting dishes oldest first: one with no cooking hour sorts before all.
+    /// A dish's freshness hour for putting dishes stalest first: one with no cooking hour sorts before all.
     /// </summary>
-    public static double Age(ItemInstance dish) => CookedAt(dish) is var hour && double.IsNaN(hour) ? double.MinValue : hour;
+    public static double Age(ItemInstance dish) => FreshFrom(dish) is var hour && double.IsNaN(hour) ? double.MinValue : hour;
 
     /// <summary>
     /// A new dish of <paramref name="grid"/>, or null when the world has no item factory.

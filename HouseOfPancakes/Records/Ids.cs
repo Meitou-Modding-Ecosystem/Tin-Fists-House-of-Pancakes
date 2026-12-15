@@ -48,6 +48,22 @@ public static class Ids
     public const string Table2Look = "900200-" + FileName;
 
     /// <summary>
+    /// The serving table's own model: the building imported from <c>Structures/serving-table.glb</c> (block 3: building 900300).
+    /// </summary>
+    public const string ServingTableLook = "900300-" + FileName;
+
+    /// <summary>
+    /// The serving table with a heat lamp's own model: the building imported from <c>Structures/serving-table-heat-lamp.glb</c> (block 4:
+    /// building 900400).
+    /// </summary>
+    public const string HeatedServingTableLook = "900400-" + FileName;
+
+    /// <summary>
+    /// The serving table's upgrade with a heat lamp, which keeps the dishes in it fresh twice as long (<c>BUILDING</c>).
+    /// </summary>
+    public const string HeatedServingTable = "19-" + FileName;
+
+    /// <summary>
     /// The dining tables guests sit at: a 2 top, a 4 top and a 6 top (<c>BUILDING</c>).
     /// </summary>
     public const string Table2 = "13-" + FileName, Table4 = "14-" + FileName, Table6 = "15-" + FileName;
@@ -83,4 +99,9 @@ public static class Ids
     /// Research: Culinary Arts unlocks the stove and serving table; Mixology, after it, unlocks serving drinks (<c>RESEARCH</c>).
     /// </summary>
     public const string CulinaryResearch = "80-" + FileName, MixologyResearch = "81-" + FileName;
+
+    /// <summary>
+    /// Research: Heat Lamps, after Culinary Arts, unlocks the serving table's heat lamp upgrade (<c>RESEARCH</c>).
+    /// </summary>
+    public const string HeatLampResearch = "82-" + FileName;
 }

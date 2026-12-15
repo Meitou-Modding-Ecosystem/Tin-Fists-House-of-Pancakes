@@ -35,7 +35,7 @@ public static class TipGuide
         ]),
         ("The service", [
             new("Each dish on the menu after the first", Plus(Bills.PerMenuDish)),
-            new($"Fresh: cooked within {Bills.FreshHours:0} hours of reaching the table", Plus(Bills.FreshBonus)),
+            new($"Fresh: cooked within {Bills.FreshHours:0} hours of reaching the table, hours under a heat lamp count half", Plus(Bills.FreshBonus)),
             new($"Each decoration within 100 m of the table, up to {Plus(Bills.MostFromDecorations)}", Plus(Bills.PerDecoration)),
             new("No decoration near the table", Minus(Bills.BarePenalty)),
             new("A dish someone earlier in the group already ordered", Minus(Bills.RepeatPenalty)),

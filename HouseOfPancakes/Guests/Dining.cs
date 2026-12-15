@@ -666,10 +666,9 @@ public sealed class Dining(
     {
         if (Find(who) is not { Phase: GuestPhase.Ordered } guest || Dishes.KeyOf(dish) != guest.Order) return false;
 
-        double cooked = Dishes.CookedAt(dish);
         guest.Phase = GuestPhase.Eating;
         guest.ServedAt = world.GameHours;
-        guest.Fresh = !double.IsNaN(cooked) && world.GameHours - cooked <= Bills.FreshHours;
+        guest.Fresh = Dishes.IsFresh(dish, world.GameHours, Bills.FreshHours);
         guest.EatenAt = world.Tick + Delay(world, guest, EatSalt);
         return true;
     }
