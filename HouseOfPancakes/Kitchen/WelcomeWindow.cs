@@ -44,6 +44,11 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     const float ShapesButton = 100;
 
     /// <summary>
+    /// The width of the grid's menu button, in the room beside the grid.
+    /// </summary>
+    const float MenuButtonWidth = 110;
+
+    /// <summary>
     /// The room a scroll list keeps on its right for its scroll bar.
     /// </summary>
     const float ScrollBar = 20;
@@ -135,6 +140,11 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     /// </summary>
     public IReadOnlyList<FoundRecipe> Found => _found;
 
+    /// <summary>
+    /// The grid being edited.
+    /// </summary>
+    internal GridEditor Editor => _grid.Editor;
+
     #endregion
 
     #region Registration and actions
@@ -196,11 +206,11 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     }
 
     /// <summary>
-    /// A recipe's menu switch (argument: the key).
+    /// The grid's menu button or a menu dish's Take off (argument: the key).
     /// </summary>
     void Offer(UiActionContext context)
     {
-        if (system() is not { } kitchen) return;
+        if (context.Argument.Length == 0 || system() is not { } kitchen) return;
 
         bool on = !kitchen.View.Menu.Dishes.Contains(context.Argument);
         Send(new OfferDishCommand(context.Argument, on) { Tick = 0 });
@@ -371,6 +381,7 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
         float width = CentreWidth;
         float top = Margin + UiParts.Line + Gap;
         float gridLeft = left + (width - _grid.Width) / 2;
+        MenuButton(window, kitchen, gridLeft + _grid.Width + Margin, top + UiParts.Line + Gap);
         top += _grid.Build(window, kitchen, gridLeft, top) + Gap;
 
         window.Children.Add(_parts.Text("How many:", _parts.Styles.Text, left, top, 90));
@@ -379,8 +390,8 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     }
 
     /// <summary>
-    /// The found recipes: each loads into the grid, and its switch puts it on the menu. A name too long for its bar is cut, the whole of it in
-    /// the bar's tooltip, and sits at the bar's left.
+    /// The found recipes: each loads into the grid. A name too long for its bar is cut, the whole of it in the bar's tooltip, and sits at the
+    /// bar's left.
     /// </summary>
     void Results(UiNode window, PancakesSystem kitchen, float height)
     {
@@ -393,16 +404,13 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
         window.Children.Add(_parts.Press("Dish shapes", _keys.Shapes, "", left + width - ShapesButton, top, ShapesButton,
             tooltip: "How a grid's shape names its dish."));
         var list = _parts.Scroll("found", left, top + UiParts.Line + Gap, width, height);
-        var menu = kitchen.View.Menu.Dishes;
-        float bar = width - ScrollBar - AfterSwitch;
+        float bar = width - ScrollBar;
         foreach (var found in _found)
         {
-            string key = found.Grid.Key;
             string caption = $"{GridDesigner.ShownName(kitchen, found.Grid)} (+{found.Quality}%)";
             string shown = UiParts.Fit(_frame, caption, bar - 2 * UiParts.TextInset);
-            var button = _parts.Press(shown, _grid.LoadAction, key, AfterSwitch, 0, bar, UiParts.Line - 4, _parts.Styles.ListButton,
-                tooltip: caption);
-            list.Children.Add(Row(MenuSwitch(kitchen, key), button, width));
+            list.Children.Add(_parts.Press(shown, _grid.LoadAction, found.Grid.Key, 0, 0, bar, UiParts.Line - 4, _parts.Styles.ListButton,
+                tooltip: caption));
         }
 
         if (_found.Count == 0) list.Children.Add(_parts.Text(_foundNote, _parts.Styles.Hint, 0, 0, width - ScrollBar));
@@ -469,18 +477,41 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
             tooltip);
 
     /// <summary>
-    /// A found recipe's menu switch: off while the menu already holds a dish of its shape, saying which.
+    /// The grid's menu button, beside the grid: adds the grid's dish to the menu or takes it off. Off while the grid is empty, holds an
+    /// ingredient that is not approved, the menu is full or already holds a dish of its shape: a short reason under it, the whole in tooltips.
     /// </summary>
-    UiNode MenuSwitch(PancakesSystem kitchen, string key)
+    void MenuButton(UiNode window, PancakesSystem kitchen, float left, float top)
     {
-        var menu = kitchen.View.Menu.Dishes;
-        if (menu.Contains(key)) return Toggle(true, "Menu", "Add", _keys.Offer, key);
-        if (ServingMenu.SameShape(menu, key, kitchen.Catalogue) is not { } same)
-            return Toggle(false, "Menu", "Add", _keys.Offer, key, tooltip: "Put this dish on the menu.");
+        var grid = _grid.Editor.Grid;
+        string key = grid.IsEmpty ? "" : grid.Key;
+        if (key.Length > 0 && kitchen.View.Menu.Dishes.Contains(key))
+        {
+            window.Children.Add(_parts.Press("Remove", _keys.Offer, key, left, top, MenuButtonWidth, style: _parts.Styles.Chosen,
+                tooltip: "Take this dish off the menu."));
+            return;
+        }
 
-        string shape = ShapeGuide.TitleOf(DishShapes.Of(RecipeGrid.FromKey(key), kitchen.Catalogue)).ToLowerInvariant();
+        var refusal = AddRefusal(kitchen, grid);
+        window.Children.Add(_parts.Press("Add to menu", _keys.Offer, key, left, top, MenuButtonWidth, enabled: refusal is null,
+            tooltip: refusal?.Whole ?? "Put this dish on the menu."));
+        if (refusal is { } why) window.Children.Add(_parts.Text(why.Short, _parts.Styles.Hint, left, top + UiParts.Line, MenuButtonWidth, why.Whole));
+    }
+
+    /// <summary>
+    /// Why the grid's dish can't go on the menu, in a few words and in whole, or null when it can.
+    /// </summary>
+    static (string Short, string Whole)? AddRefusal(PancakesSystem kitchen, RecipeGrid grid)
+    {
+        var menu = kitchen.View.Menu;
+        if (grid.IsEmpty) return ("Grid is empty", "Put a dish in the grid first.");
+        if (Enumerable.Range(0, RecipeGrid.Cells).Any(c => grid[c] is { Length: > 0 } id && !menu.Approved.Contains(id)))
+            return ("Not approved", "Approve every ingredient in the grid first.");
+        if (menu.Dishes.Length >= ServingMenu.MaxDishes) return ("Menu is full", $"The menu holds {ServingMenu.MaxDishes} dishes. Take one off first.");
+        if (ServingMenu.SameShape(menu.Dishes, grid.Key, kitchen.Catalogue) is not { } same) return null;
+
+        string shape = ShapeGuide.TitleOf(DishShapes.Of(grid, kitchen.Catalogue)).ToLowerInvariant();
         string other = GridDesigner.ShownName(kitchen, RecipeGrid.FromKey(same));
-        return Toggle(false, "Menu", "Add", _keys.Offer, key, false, $"The menu already has a {shape}: {other}. Each dish needs its own shape.");
+        return ("Shape taken", $"The menu already has a {shape}: {other}. Each dish needs its own shape.");
     }
 
     #endregion
