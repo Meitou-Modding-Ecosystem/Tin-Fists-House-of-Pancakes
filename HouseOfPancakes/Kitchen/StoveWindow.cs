@@ -1,3 +1,5 @@
+using System.Globalization;
+using HouseOfPancakes.Recipes;
 using HouseOfPancakes.Records;
 using Meitou.Game.Ui;
 using Meitou.Modding;
@@ -8,7 +10,8 @@ namespace HouseOfPancakes.Kitchen;
 /// <summary>
 /// The stove's cooking grid window (docs/house-of-pancakes.md "Cooking grid"), opened by the Cooking grid button on an owned stove's panel: the
 /// Serving Menu's ingredients on the left (every ingredient until the Welcome stand approves some), the 3x3 grid in the middle with its favourite
-/// button and name box, and the stove's, favourite and recently ordered recipes on the right. Set on stove queues the grid's recipe for the stove.
+/// button and name box, the grid's dish's extras beside its bottom row, and the stove's, favourite and recently ordered recipes on the right. Set on
+/// stove queues the grid's recipe for the stove.
 /// </summary>
 public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand> enqueue, Func<long> tick) : IUiExtension
 {
@@ -33,6 +36,32 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
     /// The most characters of the Cook line on its panel button; the whole line is its tooltip.
     /// </summary>
     const int CookLineChars = 40;
+
+    /// <summary>
+    /// The extras box's width, and its step buttons' width.
+    /// </summary>
+    const float ExtrasWidth = 112, StepWidth = 30;
+
+    /// <summary>
+    /// The extras box's tooltip.
+    /// </summary>
+    const string ExtrasTip =
+        "How many of this dish the cook keeps ready beyond the guests' orders. At 0 the cook makes it only when a guest orders it.";
+
+    /// <summary>
+    /// The grid's left edge.
+    /// </summary>
+    static float GridLeft => Margin + ListWidth + 3 * Margin;
+
+    /// <summary>
+    /// The top of the grid's buttons (the favourite button, then the cells).
+    /// </summary>
+    static float GridTop => Margin + UiParts.Line + Gap;
+
+    /// <summary>
+    /// The top of the grid's bottom row of cells, where the extras box starts.
+    /// </summary>
+    static float BottomRow => GridTop + UiParts.Line + Gap + 2 * (Cell + Gap);
 
     #endregion
 
@@ -61,7 +90,7 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
     /// <summary>
     /// The registered actions.
     /// </summary>
-    (string Close, string SetStove, string Clear) _keys;
+    (string Close, string SetStove, string Clear, string Extras) _keys;
 
     /// <inheritdoc />
     public string Id => HouseOfPancakesMod.Id;
@@ -80,10 +109,11 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
         _keys = (
             registration.RegisterAction("stove-close", _ => _stove = null),
             registration.RegisterAction("stove-set", _ => SetStove()),
-            registration.RegisterAction("stove-clear", _ => _grid.Reset()));
+            registration.RegisterAction("stove-clear", _ => _grid.Reset()),
+            registration.RegisterAction("stove-extras", context => Extras(context.Argument)));
 
         registration.AddBuildingActions(Lines);
-        string control = registration.RegisterControl("stove", _ => Window());
+        string control = registration.RegisterControl("stove", Window);
         registration.Contribute(UiSlots.Overlay, frame => frame.CreateControl(control), order: 20);
     }
 
@@ -125,6 +155,23 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
     }
 
     /// <summary>
+    /// Steps the grid's dish's extras by the button's argument (+1 or -1), within 0 to <see cref="RecipeBook.MostExtras"/>.
+    /// </summary>
+    void Extras(string argument)
+    {
+        var grid = _grid.Editor.Grid;
+        if (grid.IsEmpty || system() is not { } kitchen || !int.TryParse(argument, CultureInfo.InvariantCulture, out int step)) return;
+
+        int extras = Math.Clamp(ExtrasOf(kitchen, grid.Key) + step, 0, RecipeBook.MostExtras);
+        Send(new SetExtrasCommand(grid.Key, extras) { Tick = 0 });
+    }
+
+    /// <summary>
+    /// The extras of a recipe as the book shows them, the default for one never seen.
+    /// </summary>
+    static int ExtrasOf(PancakesSystem kitchen, string key) => kitchen.View.Find(key)?.Extras ?? RecipeBook.DefaultExtras;
+
+    /// <summary>
     /// Queues a command for the next tick.
     /// </summary>
     void Send(SimCommand command) => enqueue(command with { Tick = tick() });
@@ -134,9 +181,9 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
     #region Window
 
     /// <summary>
-    /// The window's node this frame: hidden while closed or before the first world.
+    /// The window's node this frame (<paramref name="frame"/> measures text): hidden while closed or before the first world.
     /// </summary>
-    UiNode Window()
+    public UiNode Window(UiFrameContext? frame)
     {
         _parts.Begin();
         if (_stove is null || system() is not { } kitchen) return new UiNode(_parts.Node) { Visible = false };
@@ -148,7 +195,7 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
 
         Ingredients(window, kitchen);
         Centre(window, kitchen);
-        Recipes(window, kitchen);
+        Recipes(window, kitchen, frame);
         if (_grid.Question(kitchen, Width, Height) is { } question) window.Children.Add(question);
         return window;
     }
@@ -167,13 +214,14 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
     }
 
     /// <summary>
-    /// The grid and the stove's buttons.
+    /// The grid, its dish's extras and the stove's buttons.
     /// </summary>
     void Centre(UiNode window, PancakesSystem kitchen)
     {
-        float left = Margin + ListWidth + 3 * Margin;
-        float top = Margin + UiParts.Line + Gap;
+        float left = GridLeft;
+        float top = GridTop;
         top += _grid.Build(window, kitchen, left, top) + Gap;
+        ExtrasBox(window, kitchen, left + _grid.Width + 2 * Margin);
 
         float half = (_grid.Width - Gap) / 2;
         window.Children.Add(_parts.Press("Set on stove", _keys.SetStove, "", left, top, half));
@@ -181,16 +229,45 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
     }
 
     /// <summary>
-    /// The stove's own recipe, the favourites and the recipes ordered in the last day; clicking one loads it.
+    /// Beside the grid's bottom row: how many extras of the grid's dish the cook keeps ready, with - and + buttons (off while the grid is empty).
     /// </summary>
-    void Recipes(UiNode window, PancakesSystem kitchen)
+    void ExtrasBox(UiNode window, PancakesSystem kitchen, float left)
+    {
+        var grid = _grid.Editor.Grid;
+        bool dish = !grid.IsEmpty;
+        int extras = dish ? ExtrasOf(kitchen, grid.Key) : 0;
+        float top = BottomRow;
+        window.Children.Add(_parts.Text("Extras", _parts.Styles.Text, left, top, ExtrasWidth, ExtrasTip));
+        top += UiParts.Line + Gap;
+
+        float count = ExtrasWidth - 2 * (StepWidth + Gap);
+        window.Children.Add(_parts.Press("-", _keys.Extras, "-1", left, top, StepWidth, enabled: dish && extras > 0, tooltip: ExtrasTip));
+        window.Children.Add(_parts.Text(dish ? extras.ToString(CultureInfo.InvariantCulture) : "", _parts.Styles.Text, left + StepWidth + Gap, top,
+            count, ExtrasTip));
+        window.Children.Add(_parts.Press("+", _keys.Extras, "+1", left + ExtrasWidth - StepWidth, top, StepWidth,
+            enabled: dish && extras < RecipeBook.MostExtras, tooltip: ExtrasTip));
+        top += UiParts.Line + Gap;
+
+        string hint = !dish ? "" : extras == 0 ? "Only to order" : "Kept ready";
+        window.Children.Add(_parts.Text(hint, _parts.Styles.Hint, left, top, ExtrasWidth, ExtrasTip));
+    }
+
+    /// <summary>
+    /// The stove's own recipe, the Serving Menu's dishes, the favourites and the recipes ever ordered, down to the extras box; clicking one loads it.
+    /// A name too long for its button is cut with three dots, the whole name its tooltip.
+    /// </summary>
+    void Recipes(UiNode window, PancakesSystem kitchen, UiFrameContext? frame)
     {
         float left = Width - Margin - ListWidth;
-        float top = Margin + UiParts.Line + Gap;
+        float top = GridTop;
         window.Children.Add(_parts.Text("Recipes", _parts.Styles.Text, left, top, ListWidth));
-        var list = _parts.Scroll("recipes", left, top + UiParts.Line, ListWidth, Height - top - UiParts.Line - Margin);
+        var list = _parts.Scroll("recipes", left, top + UiParts.Line, ListWidth, BottomRow - Gap - top - UiParts.Line);
+        float button = ListWidth - 20;
         foreach (var recipe in Listed(kitchen.View))
-            list.Children.Add(_parts.Press(recipe.Name, _grid.LoadAction, recipe.Key, 0, 0, ListWidth - 20, UiParts.Line - 4));
+        {
+            string shown = UiParts.Fit(frame, recipe.Name, button - 2 * UiParts.TextInset);
+            list.Children.Add(_parts.Press(shown, _grid.LoadAction, recipe.Key, 0, 0, button, UiParts.Line - 4, tooltip: recipe.Name));
+        }
 
         if (list.Children.Count == 0)
             list.Children.Add(_parts.Text("Favourites and ordered dishes show here.", _parts.Styles.Hint, 0, 0, ListWidth - 20));
@@ -198,14 +275,16 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
     }
 
     /// <summary>
-    /// The right list's recipes: the stove's own first, then favourites, then by when they were last ordered.
+    /// The right list's recipes: the stove's own first, then the Serving Menu's dishes, then favourites, then by when they were last ordered.
     /// </summary>
-    IEnumerable<RecipeView> Listed(KitchenView view)
+    public IEnumerable<RecipeView> Listed(KitchenView view)
     {
         string? own = _stove is { } site ? view.Stoves.GetValueOrDefault(site) : null;
+        var menu = view.Menu.Dishes;
         return view.Recipes
-            .Where(r => r.Key == own || r.Favourite || r.LastOrdered >= 0)
+            .Where(r => r.Key == own || menu.Contains(r.Key) || r.Favourite || r.LastOrdered >= 0)
             .OrderByDescending(r => r.Key == own)
+            .ThenByDescending(r => menu.Contains(r.Key))
             .ThenByDescending(r => r.Favourite)
             .ThenByDescending(r => r.LastOrdered)
             .ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase);

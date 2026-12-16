@@ -10,7 +10,8 @@ namespace HouseOfPancakes.Tests;
 
 /// <summary>
 /// The stove's cooking grid window (docs/house-of-pancakes.md "Cooking grid"): opened by the stove's panel button only, it fits a small
-/// screen, and loading a recipe then pressing Set on stove queues that recipe for the stove.
+/// screen, lists the Serving Menu's dishes, loading a recipe then pressing Set on stove queues that recipe for the stove, and the extras buttons
+/// step the grid's dish's extras.
 /// </summary>
 public sealed class StoveWindowTests
 {
@@ -57,6 +58,35 @@ public sealed class StoveWindowTests
         host.Dispatch(Arrange(host).Single(c => c.Caption == "Set on stove"));
 
         Assert.Contains(new SetStoveRecipeCommand("site-1", Toast.Key) { Tick = 7 }, sent);
+    }
+
+    [Fact]
+    public void A_dish_on_the_serving_menu_is_listed_before_anyone_orders_it()
+    {
+        var (host, system, sent) = Host();
+        system.Inputs(NewWorld(), [new ApproveIngredientCommand(Kitchen.Bread, true) { Tick = 1 }, new OfferDishCommand(Toast.Key, true) { Tick = 1 }]);
+        Actions(host, sent, Ids.Stove, owned: true).Single().Press();
+
+        Assert.Contains(Arrange(host), c => c.Argument == Toast.Key);
+    }
+
+    [Fact]
+    public void The_extras_buttons_step_the_grid_dishs_extras()
+    {
+        var (host, system, sent) = Host();
+        system.Inputs(NewWorld(), [new FavouriteRecipeCommand(Toast.Key, true) { Tick = 1 }]);
+        Actions(host, sent, Ids.Stove, owned: true).Single().Press();
+        Assert.DoesNotContain(Arrange(host), c => c.Argument is "+1" or "-1" && c.Enabled);
+
+        host.Dispatch(Arrange(host).First(c => c.Argument == Toast.Key));
+        Assert.False(Arrange(host).Single(c => c.Argument == "-1").Enabled);
+        host.Dispatch(Arrange(host).Single(c => c.Argument == "+1"));
+        Assert.Equal(new SetExtrasCommand(Toast.Key, RecipeBook.DefaultExtras + 1) { Tick = 7 }, sent[^1]);
+
+        system.Inputs(NewWorld(), [sent[^1]]);
+        host.Dispatch(Arrange(host).Single(c => c.Argument == "-1"));
+
+        Assert.Equal(new SetExtrasCommand(Toast.Key, RecipeBook.DefaultExtras) { Tick = 7 }, sent[^1]);
     }
 
     /// <summary>

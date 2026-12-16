@@ -112,6 +112,73 @@ public sealed class CookTests
     }
 
     [Fact]
+    public void The_stoves_recipe_is_cooked_until_the_base_holds_its_extras()
+    {
+        var rig = new Rig(extras: 2);
+        rig.Stock(rig.Stove, rig.Bread, 1);
+        rig.Stock(rig.Stove, rig.Meat, 1);
+        rig.Dish(rig.Table, 1);
+
+        Assert.Equal(CookPlan.Cooking, Assert.Single(rig.Plan()!).Bar);
+
+        rig.Dish(rig.Stove, 2);
+
+        Assert.Null(rig.Plan());
+        Assert.EndsWith(" ready. Waiting for orders", rig.Why(), StringComparison.Ordinal);
+        Assert.StartsWith("2 ", rig.Why(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void With_no_extras_the_stoves_recipe_is_cooked_only_to_order()
+    {
+        var rig = new Rig(extras: RecipeBook.DefaultExtras);
+        rig.Stock(rig.Stove, rig.Bread, 1);
+        rig.Stock(rig.Stove, rig.Meat, 1);
+
+        Assert.Null(rig.Plan());
+        Assert.StartsWith("Waiting for orders. ", rig.Why(), StringComparison.Ordinal);
+        Assert.EndsWith(" is made only to order", rig.Why(), StringComparison.Ordinal);
+
+        rig.Ordered(rig.Grid);
+
+        Assert.Equal(CookPlan.Cooking, Assert.Single(rig.Plan()!).Bar);
+    }
+
+    [Fact]
+    public void Extras_are_kept_on_top_of_the_orders_for_the_dish()
+    {
+        var rig = new Rig();
+        rig.Stock(rig.Stove, rig.Bread, 1);
+        rig.Stock(rig.Stove, rig.Meat, 1);
+        rig.Extras(1);
+        rig.Dish(rig.Table, 1);
+        rig.Ordered(rig.Grid);
+
+        Assert.Equal(CookPlan.Cooking, Assert.Single(rig.Plan()!).Bar);
+
+        rig.Dish(rig.Table, 2);
+
+        Assert.Null(rig.Plan());
+    }
+
+    [Fact]
+    public void Extras_are_set_per_recipe_within_zero_and_the_most()
+    {
+        var rig = new Rig();
+
+        Assert.Equal(0, RecipeBook.DefaultExtras);
+        Assert.Equal(RecipeBook.DefaultExtras, rig.Kitchen.Extras(rig.BreadOnly.Key));
+
+        rig.Extras(99);
+        Assert.Equal(RecipeBook.MostExtras, rig.Kitchen.Extras(rig.Grid.Key));
+        Assert.Equal(RecipeBook.MostExtras, rig.Kitchen.View.Find(rig.Grid.Key)!.Extras);
+
+        rig.Extras(-3);
+        Assert.Equal(0, rig.Kitchen.Extras(rig.Grid.Key));
+        Assert.Equal(RecipeBook.DefaultExtras, rig.Kitchen.Extras(rig.BreadOnly.Key));
+    }
+
+    [Fact]
     public void A_full_stove_takes_its_oldest_dish_to_a_serving_table()
     {
         var rig = new Rig();
@@ -273,7 +340,7 @@ public sealed class CookTests
         public readonly BuildSite Stove, Store, Table;
         public readonly string Bread, Meat;
 
-        public Rig(bool table = true, bool recipe = true, bool heated = false)
+        public Rig(bool table = true, bool recipe = true, bool heated = false, int extras = 1)
         {
             var game = Installed.Game();
             var constants = GameConstants.FromDatabase(game);
@@ -290,7 +357,8 @@ public sealed class CookTests
             Table = Site("table", table ? heated ? Ids.HeatedServingTable : Ids.ServingTable : StoreRecord(game), new Vector3(0, 0, 200));
 
             Grid = new RecipeGrid([Bread, Meat, null, null, null, null, null, null, null]);
-            Kitchen.Inputs(World, recipe ? [new SetStoveRecipeCommand(Stove.Id, Grid.Key) { Tick = 1 }] : []);
+            SimCommand[] setUp = [new SetStoveRecipeCommand(Stove.Id, Grid.Key) { Tick = 1 }, new SetExtrasCommand(Grid.Key, extras) { Tick = 1 }];
+            Kitchen.Inputs(World, recipe ? setUp : []);
         }
 
         /// <summary>
@@ -320,7 +388,8 @@ public sealed class CookTests
         }
 
         /// <summary>
-        /// Fills the stove with dishes of its recipe, each cooked an hour after the last; the first (oldest).
+        /// Fills the stove with dishes of another recipe (bread alone, as orders' dishes pile up), each cooked an hour after the last; the first
+        /// (oldest).
         /// </summary>
         public ItemInstance FillStove()
         {
@@ -328,7 +397,7 @@ public sealed class CookTests
             ItemInstance? first = null;
             for (int hour = 1; ; hour++)
             {
-                var dish = Dishes.Make(World, Grid, Kitchen.Catalogue)!;
+                var dish = Dishes.Make(World, BreadOnly, Kitchen.Catalogue)!;
                 Dishes.Stamp(dish, hour);
                 if (!larder.Add(dish)) return first!;
 
@@ -344,6 +413,11 @@ public sealed class CookTests
             var guest = new Guest { Who = new LastingId(7), Party = "p", Place = 0, Phase = GuestPhase.Ordered, Order = grid.Key, OrderedAt = 1 };
             Kitchen.Guests.Restore(guest);
         }
+
+        /// <summary>
+        /// Sets the extras of the stove's recipe.
+        /// </summary>
+        public void Extras(int extras) => Kitchen.Inputs(World, [new SetExtrasCommand(Grid.Key, extras) { Tick = 2 }]);
 
         /// <summary>
         /// A recipe of bread alone.

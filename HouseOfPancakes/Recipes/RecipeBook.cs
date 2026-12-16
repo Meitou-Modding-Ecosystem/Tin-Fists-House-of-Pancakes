@@ -2,7 +2,7 @@ namespace HouseOfPancakes.Recipes;
 
 /// <summary>
 /// The recipes a save has seen (docs/house-of-pancakes.md "Recipe book"): each one's name, made the first time the recipe is seen and never made
-/// again, the player's own name for it, whether it is a favourite and when a guest last ordered it. Only recipes seen are kept; the grids nobody
+/// again, the player's own name for it, whether it is a favourite, when a guest last ordered it and how many extras of it a cook keeps ready. Only recipes seen are kept; the grids nobody
 /// has looked at are never made.
 /// </summary>
 public sealed class RecipeBook
@@ -10,7 +10,17 @@ public sealed class RecipeBook
     /// <summary>
     /// The save format's version.
     /// </summary>
-    const byte Version = 1;
+    const byte Version = 2;
+
+    /// <summary>
+    /// How many extras of a dish a cook keeps ready until the player sets another number.
+    /// </summary>
+    public const int DefaultExtras = 0;
+
+    /// <summary>
+    /// The most extras the player can set.
+    /// </summary>
+    public const int MostExtras = 20;
 
     /// <summary>
     /// The entries by recipe key, in the order first seen.
@@ -75,7 +85,7 @@ public sealed class RecipeBook
         int count = reader.ReadInt32();
         for (int i = 0; i < count; i++)
         {
-            var entry = RecipeEntry.Read(reader);
+            var entry = RecipeEntry.Read(reader, version);
             _entries[entry.Key] = entry;
         }
     }
@@ -114,6 +124,12 @@ public sealed class RecipeEntry(string key, string name)
     public long LastOrdered { get; set; } = -1;
 
     /// <summary>
+    /// How many dishes of it beyond the guests' orders a stove's cook keeps ready in the base (docs/house-of-pancakes.md "Cook"); 0 cooks it
+    /// only for orders.
+    /// </summary>
+    public int Extras { get; set; } = RecipeBook.DefaultExtras;
+
+    /// <summary>
     /// The name shown: the player's own, else the made one.
     /// </summary>
     public string Shown => CustomName.Length > 0 ? CustomName : Name;
@@ -133,15 +149,17 @@ public sealed class RecipeEntry(string key, string name)
         writer.Write(CustomName);
         writer.Write(Favourite);
         writer.Write(LastOrdered);
+        writer.Write(Extras);
     }
 
     /// <summary>
-    /// Reads an entry written by <see cref="Write"/>.
+    /// Reads an entry written by <see cref="Write"/> in book format <paramref name="version"/> (1 had no extras: they start at the default).
     /// </summary>
-    public static RecipeEntry Read(BinaryReader reader) => new(reader.ReadString(), reader.ReadString())
+    public static RecipeEntry Read(BinaryReader reader, byte version) => new(reader.ReadString(), reader.ReadString())
     {
         CustomName = reader.ReadString(),
         Favourite = reader.ReadBoolean(),
         LastOrdered = reader.ReadInt64(),
+        Extras = version >= 2 ? reader.ReadInt32() : RecipeBook.DefaultExtras,
     };
 }

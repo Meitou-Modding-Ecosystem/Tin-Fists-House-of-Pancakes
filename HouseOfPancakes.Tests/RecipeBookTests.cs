@@ -4,7 +4,7 @@ using static HouseOfPancakes.Tests.Kitchen;
 namespace HouseOfPancakes.Tests;
 
 /// <summary>
-/// The recipe book keeps a recipe's first name for good, the player's own name and favourites, through a save.
+/// The recipe book keeps a recipe's first name for good, the player's own name, favourites and extras, through a save.
 /// </summary>
 public sealed class RecipeBookTests
 {
@@ -40,6 +40,7 @@ public sealed class RecipeBookTests
         entry.CustomName = "Tin Fist's Pride";
         entry.Favourite = true;
         entry.LastOrdered = 1234;
+        entry.Extras = 7;
 
         var loaded = RoundTrip(book);
 
@@ -48,6 +49,32 @@ public sealed class RecipeBookTests
         Assert.Equal(entry.Name, back.Name);
         Assert.True(back.Favourite);
         Assert.Equal(1234, back.LastOrdered);
+        Assert.Equal(7, back.Extras);
+    }
+
+    [Fact]
+    public void A_book_saved_before_extras_gives_every_recipe_the_default()
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            writer.Write((byte)1);
+            writer.Write(1);
+            writer.Write(Taco.Key);
+            writer.Write("Old Taco");
+            writer.Write("");
+            writer.Write(true);
+            writer.Write(55L);
+        }
+
+        stream.Position = 0;
+        var loaded = new RecipeBook();
+        using (var reader = new BinaryReader(stream)) loaded.Read(reader);
+
+        var back = Assert.Single(loaded.Entries);
+        Assert.Equal("Old Taco", back.Name);
+        Assert.Equal(55, back.LastOrdered);
+        Assert.Equal(RecipeBook.DefaultExtras, back.Extras);
     }
 
     [Fact]
