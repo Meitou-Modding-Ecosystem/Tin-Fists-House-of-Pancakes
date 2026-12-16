@@ -112,7 +112,7 @@ An owned Restaurant Stove's panel has a Cooking grid button. Its window (`Kitche
 - Left: the Serving Menu's approved ingredients (every ingredient until some are approved). Drag one onto a cell, or pick a cell and click an ingredient to fill it; the pick then moves to the next empty cell.
 - Centre: the 3x3 grid (right click empties a cell), the recipe's name (type a new one, Enter keeps it; empty brings the made one back), its
   worth, nutrition and service quality, Mark as favourite, Set on stove (an empty grid clears the stove) and Clear grid.
-- Beside the grid's bottom row: Extras, with - and + buttons, for the grid's dish (0 to 20, default 2, kept per recipe in the book): how many of
+- Beside the grid's bottom row: Extras, with - and + buttons, for the grid's dish (0 to 20, default 0, kept per recipe in the book): how many of
   it a cook keeps ready beyond the guests' orders. At 0 it is cooked only to order.
 - Right: the stove's recipe, the Serving Menu's dishes, favourites and recipes ever ordered, down to the Extras box. Clicking one loads it; over
   a grid in progress it asks first. A name too long for its button is cut with "...", the whole name in its tooltip.

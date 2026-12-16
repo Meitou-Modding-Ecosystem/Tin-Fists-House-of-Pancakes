@@ -15,7 +15,7 @@ public sealed class RecipeBook
     /// <summary>
     /// How many extras of a dish a cook keeps ready until the player sets another number.
     /// </summary>
-    public const int DefaultExtras = 2;
+    public const int DefaultExtras = 0;
 
     /// <summary>
     /// The most extras the player can set.

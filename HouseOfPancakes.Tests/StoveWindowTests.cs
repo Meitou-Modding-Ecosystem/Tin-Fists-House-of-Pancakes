@@ -79,11 +79,14 @@ public sealed class StoveWindowTests
         Assert.DoesNotContain(Arrange(host), c => c.Argument is "+1" or "-1" && c.Enabled);
 
         host.Dispatch(Arrange(host).First(c => c.Argument == Toast.Key));
+        Assert.False(Arrange(host).Single(c => c.Argument == "-1").Enabled);
         host.Dispatch(Arrange(host).Single(c => c.Argument == "+1"));
+        Assert.Equal(new SetExtrasCommand(Toast.Key, RecipeBook.DefaultExtras + 1) { Tick = 7 }, sent[^1]);
+
+        system.Inputs(NewWorld(), [sent[^1]]);
         host.Dispatch(Arrange(host).Single(c => c.Argument == "-1"));
 
-        Assert.Contains(new SetExtrasCommand(Toast.Key, RecipeBook.DefaultExtras + 1) { Tick = 7 }, sent);
-        Assert.Contains(new SetExtrasCommand(Toast.Key, RecipeBook.DefaultExtras - 1) { Tick = 7 }, sent);
+        Assert.Equal(new SetExtrasCommand(Toast.Key, RecipeBook.DefaultExtras) { Tick = 7 }, sent[^1]);
     }
 
     /// <summary>

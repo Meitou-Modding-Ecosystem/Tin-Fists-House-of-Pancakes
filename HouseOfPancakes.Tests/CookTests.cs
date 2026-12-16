@@ -114,7 +114,7 @@ public sealed class CookTests
     [Fact]
     public void The_stoves_recipe_is_cooked_until_the_base_holds_its_extras()
     {
-        var rig = new Rig();
+        var rig = new Rig(extras: 2);
         rig.Stock(rig.Stove, rig.Bread, 1);
         rig.Stock(rig.Stove, rig.Meat, 1);
         rig.Dish(rig.Table, 1);
@@ -125,16 +125,15 @@ public sealed class CookTests
 
         Assert.Null(rig.Plan());
         Assert.EndsWith(" ready. Waiting for orders", rig.Why(), StringComparison.Ordinal);
-        Assert.StartsWith($"{RecipeBook.DefaultExtras} ", rig.Why(), StringComparison.Ordinal);
+        Assert.StartsWith("2 ", rig.Why(), StringComparison.Ordinal);
     }
 
     [Fact]
     public void With_no_extras_the_stoves_recipe_is_cooked_only_to_order()
     {
-        var rig = new Rig();
+        var rig = new Rig(extras: RecipeBook.DefaultExtras);
         rig.Stock(rig.Stove, rig.Bread, 1);
         rig.Stock(rig.Stove, rig.Meat, 1);
-        rig.Extras(0);
 
         Assert.Null(rig.Plan());
         Assert.StartsWith("Waiting for orders. ", rig.Why(), StringComparison.Ordinal);
@@ -167,7 +166,8 @@ public sealed class CookTests
     {
         var rig = new Rig();
 
-        Assert.Equal(RecipeBook.DefaultExtras, rig.Kitchen.Extras(rig.Grid.Key));
+        Assert.Equal(0, RecipeBook.DefaultExtras);
+        Assert.Equal(RecipeBook.DefaultExtras, rig.Kitchen.Extras(rig.BreadOnly.Key));
 
         rig.Extras(99);
         Assert.Equal(RecipeBook.MostExtras, rig.Kitchen.Extras(rig.Grid.Key));
@@ -340,7 +340,7 @@ public sealed class CookTests
         public readonly BuildSite Stove, Store, Table;
         public readonly string Bread, Meat;
 
-        public Rig(bool table = true, bool recipe = true, bool heated = false)
+        public Rig(bool table = true, bool recipe = true, bool heated = false, int extras = 1)
         {
             var game = Installed.Game();
             var constants = GameConstants.FromDatabase(game);
@@ -357,7 +357,8 @@ public sealed class CookTests
             Table = Site("table", table ? heated ? Ids.HeatedServingTable : Ids.ServingTable : StoreRecord(game), new Vector3(0, 0, 200));
 
             Grid = new RecipeGrid([Bread, Meat, null, null, null, null, null, null, null]);
-            Kitchen.Inputs(World, recipe ? [new SetStoveRecipeCommand(Stove.Id, Grid.Key) { Tick = 1 }] : []);
+            SimCommand[] setUp = [new SetStoveRecipeCommand(Stove.Id, Grid.Key) { Tick = 1 }, new SetExtrasCommand(Grid.Key, extras) { Tick = 1 }];
+            Kitchen.Inputs(World, recipe ? setUp : []);
         }
 
         /// <summary>
