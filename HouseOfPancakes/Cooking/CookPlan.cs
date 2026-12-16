@@ -9,9 +9,13 @@ namespace HouseOfPancakes.Cooking;
 
 /// <summary>
 /// One stop of an errand: where to stand, how long to work there (game hours), what happens when the work is done (false ends the errand), and
-/// the work bar's caption while working.
+/// whether the cook is preparing a dish.
 /// </summary>
-public sealed record Leg(Vector3 Point, double Hours, Func<World, int, bool> Done, string? Bar = null);
+public sealed record Leg(Vector3 Point, double Hours, Func<World, int, bool> Done, bool IsCooking = false)
+{
+    /// <summary>The caption while preparing a dish.</summary>
+    public string? Bar => IsCooking ? CookPlan.Cooking : null;
+}
 
 /// <summary>
 /// The cook's next errand at a stove (docs/house-of-pancakes.md "Cook"), worked out fresh each time: put away a dish in hand, clear the stove's
@@ -177,7 +181,7 @@ public sealed class CookPlan(PancakesSystem kitchen)
     /// <summary>
     /// Cooks the recipe at the stove for the flat cooking time.
     /// </summary>
-    Leg Cook(BuildSite stove, RecipeGrid grid) => new(AtStove(stove), DishValue.CookHours, (w, s) => Cooked(w, s, stove, grid), Cooking);
+    Leg Cook(BuildSite stove, RecipeGrid grid) => new(AtStove(stove), DishValue.CookHours, (w, s) => Cooked(w, s, stove, grid), IsCooking: true);
 
     /// <summary>
     /// Where the cook stands at the stove: its middle use node, at the front.

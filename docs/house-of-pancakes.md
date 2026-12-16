@@ -134,7 +134,9 @@ one errand at a time:
    with room. With no serving table with room, the cook does nothing.
 4. Otherwise the cook fetches the first ingredient the stove lacks from the base's nearest store holding it (as many as the recipe still needs)
    and puts it in the stove. It starts only when the stove, its hands and the stores hold the whole recipe between them.
-5. Once the stove holds the whole recipe, the cook cooks it for 10 game minutes under a "Cooking" bar, the stove's ingredients are used up and
+5. Once the stove holds the whole recipe, the cook spends 10 game minutes under a "Cooking" bar. Time spent cooking earns Cooking
+   experience at the normal stove rate (`ExperienceSource.Work`). Fetching ingredients, stocking and moving dishes earn none.
+   When cooking finishes, the stove's ingredients are used up and
    the dish goes into the stove. No serving table is needed to cook: serving tables only take dishes when a stove fills up.
 
 The base is the stove's outpost; a stove in no outpost reaches 125 m. Stoves and serving tables are never fetched from.
