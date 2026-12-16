@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.15.0",
+    "lines": [
+      "Each stove has a bill of up to 10 dishes. Click a menu dish or favourite to add or remove it, and set how many of each to keep ready.",
+      "The cook makes guests' orders first, then the first dish on the bill with too few ready."
+    ]
+  },
+  {
     "version": "0.14.0",
     "lines": [
       "The cooking grid has Extras buttons: how many of a dish the cook keeps ready beyond orders. At 0 the dish is cooked only when ordered.",

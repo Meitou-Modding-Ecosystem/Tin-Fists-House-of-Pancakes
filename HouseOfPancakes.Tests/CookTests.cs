@@ -112,7 +112,7 @@ public sealed class CookTests
     }
 
     [Fact]
-    public void The_stoves_recipe_is_cooked_until_the_base_holds_its_extras()
+    public void A_bill_line_is_cooked_until_the_base_holds_its_keep_ready_count()
     {
         var rig = new Rig(extras: 2);
         rig.Stock(rig.Stove, rig.Bread, 1);
@@ -124,20 +124,19 @@ public sealed class CookTests
         rig.Dish(rig.Stove, 2);
 
         Assert.Null(rig.Plan());
-        Assert.EndsWith(" ready. Waiting for orders", rig.Why(), StringComparison.Ordinal);
-        Assert.StartsWith("2 ", rig.Why(), StringComparison.Ordinal);
+        Assert.Equal("Waiting for orders. Every dish on the bill has enough ready", rig.Why());
     }
 
     [Fact]
-    public void With_no_extras_the_stoves_recipe_is_cooked_only_to_order()
+    public void A_new_bill_line_is_cooked_only_to_order()
     {
-        var rig = new Rig(extras: RecipeBook.DefaultExtras);
+        var rig = new Rig(extras: StoveBills.NewKeep);
         rig.Stock(rig.Stove, rig.Bread, 1);
         rig.Stock(rig.Stove, rig.Meat, 1);
 
+        Assert.Equal(0, StoveBills.NewKeep);
         Assert.Null(rig.Plan());
-        Assert.StartsWith("Waiting for orders. ", rig.Why(), StringComparison.Ordinal);
-        Assert.EndsWith(" is made only to order", rig.Why(), StringComparison.Ordinal);
+        Assert.Equal("Waiting for orders. The bill's dishes are made only to order", rig.Why());
 
         rig.Ordered(rig.Grid);
 
@@ -145,7 +144,7 @@ public sealed class CookTests
     }
 
     [Fact]
-    public void Extras_are_kept_on_top_of_the_orders_for_the_dish()
+    public void Dishes_kept_ready_come_on_top_of_the_orders_for_them()
     {
         var rig = new Rig();
         rig.Stock(rig.Stove, rig.Bread, 1);
@@ -162,20 +161,50 @@ public sealed class CookTests
     }
 
     [Fact]
-    public void Extras_are_set_per_recipe_within_zero_and_the_most()
+    public void The_cook_works_down_the_bill_to_the_first_dish_short_that_the_base_can_make()
+    {
+        var rig = new Rig(extras: 1);
+        rig.Kitchen.Inputs(rig.World,
+        [
+            new ToggleBillCommand(rig.Stove.Id, rig.BreadOnly.Key) { Tick = 2 },
+            new BillKeepCommand(rig.Stove.Id, rig.BreadOnly.Key, 1) { Tick = 2 },
+        ]);
+        rig.Stock(rig.Stove, rig.Bread, 1);
+        Assert.Equal([rig.Grid.Key, rig.BreadOnly.Key], rig.Kitchen.Bill(rig.Stove.Id).Select(l => l.Key));
+
+        Assert.StartsWith("Cooking ", rig.Why(), StringComparison.Ordinal);
+        Assert.EndsWith(rig.Kitchen.View.Find(rig.BreadOnly.Key)!.Name, rig.Why(), StringComparison.Ordinal);
+
+        rig.Stock(rig.Stove, rig.Meat, 1);
+
+        Assert.EndsWith(rig.Kitchen.View.Find(rig.Grid.Key)!.Name, rig.Why(), StringComparison.Ordinal);
+
+        rig.Dish(rig.Table, 1);
+
+        Assert.EndsWith(rig.Kitchen.View.Find(rig.BreadOnly.Key)!.Name, rig.Why(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_bill_keeps_ten_dishes_in_the_order_added_and_counts_within_zero_and_the_most()
     {
         var rig = new Rig();
 
-        Assert.Equal(0, RecipeBook.DefaultExtras);
-        Assert.Equal(RecipeBook.DefaultExtras, rig.Kitchen.Extras(rig.BreadOnly.Key));
-
         rig.Extras(99);
-        Assert.Equal(RecipeBook.MostExtras, rig.Kitchen.Extras(rig.Grid.Key));
-        Assert.Equal(RecipeBook.MostExtras, rig.Kitchen.View.Find(rig.Grid.Key)!.Extras);
-
+        Assert.Equal(StoveBills.MostKeep, rig.Kitchen.Bill(rig.Stove.Id)[0].Keep);
         rig.Extras(-3);
-        Assert.Equal(0, rig.Kitchen.Extras(rig.Grid.Key));
-        Assert.Equal(RecipeBook.DefaultExtras, rig.Kitchen.Extras(rig.BreadOnly.Key));
+        Assert.Equal(0, rig.Kitchen.Bill(rig.Stove.Id)[0].Keep);
+
+        var dishes = Enumerable.Range(1, RecipeGrid.Cells)
+            .Select(n => new RecipeGrid([.. Enumerable.Repeat<string?>(rig.Bread, n), .. Enumerable.Repeat<string?>(null, RecipeGrid.Cells - n)]))
+            .Append(new RecipeGrid([rig.Meat, null, null, null, null, null, null, null, null]))
+            .ToList();
+        rig.Kitchen.Inputs(rig.World, [.. dishes.Select(d => new ToggleBillCommand(rig.Stove.Id, d.Key) { Tick = 3 })]);
+
+        Assert.Equal([rig.Grid.Key, .. dishes.Take(StoveBills.MostLines - 1).Select(d => d.Key)], rig.Kitchen.Bill(rig.Stove.Id).Select(l => l.Key));
+
+        rig.Kitchen.Inputs(rig.World, [new ToggleBillCommand(rig.Stove.Id, rig.Grid.Key) { Tick = 4 }]);
+
+        Assert.Equal(dishes.Take(StoveBills.MostLines - 1).Select(d => d.Key), rig.Kitchen.Bill(rig.Stove.Id).Select(l => l.Key));
     }
 
     [Fact]
@@ -242,7 +271,7 @@ public sealed class CookTests
     [Fact]
     public void The_cook_line_says_what_the_cook_does_or_why_it_does_nothing()
     {
-        Assert.Equal("No orders and no recipe set on the stove", new Rig(recipe: false).Why());
+        Assert.Equal("No orders and nothing on the stove's bill", new Rig(recipe: false).Why());
 
         var shortOf = new Rig();
         shortOf.Stock(shortOf.Store, shortOf.Bread, 5);
@@ -357,7 +386,7 @@ public sealed class CookTests
             Table = Site("table", table ? heated ? Ids.HeatedServingTable : Ids.ServingTable : StoreRecord(game), new Vector3(0, 0, 200));
 
             Grid = new RecipeGrid([Bread, Meat, null, null, null, null, null, null, null]);
-            SimCommand[] setUp = [new SetStoveRecipeCommand(Stove.Id, Grid.Key) { Tick = 1 }, new SetExtrasCommand(Grid.Key, extras) { Tick = 1 }];
+            SimCommand[] setUp = [new ToggleBillCommand(Stove.Id, Grid.Key) { Tick = 1 }, new BillKeepCommand(Stove.Id, Grid.Key, extras) { Tick = 1 }];
             Kitchen.Inputs(World, recipe ? setUp : []);
         }
 
@@ -415,9 +444,9 @@ public sealed class CookTests
         }
 
         /// <summary>
-        /// Sets the extras of the stove's recipe.
+        /// Sets how many of the stove's recipe (its bill's first line) the cook keeps ready.
         /// </summary>
-        public void Extras(int extras) => Kitchen.Inputs(World, [new SetExtrasCommand(Grid.Key, extras) { Tick = 2 }]);
+        public void Extras(int extras) => Kitchen.Inputs(World, [new BillKeepCommand(Stove.Id, Grid.Key, extras) { Tick = 2 }]);
 
         /// <summary>
         /// A recipe of bread alone.

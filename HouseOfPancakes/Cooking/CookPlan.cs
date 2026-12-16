@@ -17,8 +17,8 @@ public sealed record Leg(Vector3 Point, double Hours, Func<World, int, bool> Don
 /// The cook's next errand at a stove (docs/house-of-pancakes.md "Cook"), worked out fresh each time: put away a dish in hand, clear the stove's
 /// oldest dish to a serving table when the stove is full, fetch one missing ingredient from the base's stores into the stove (only when the base
 /// holds the whole recipe), or cook once everything is in it, the dish going into the stove. The recipe is the oldest order the base's serving
-/// tables and stoves do not already cover and the base can make, else the stove's own recipe until the base holds its extras. Null when there is
-/// nothing to do.
+/// tables and stoves do not already cover and the base can make, else the first line of the stove's bill the base holds too few of. Null when
+/// there is nothing to do.
 /// </summary>
 public sealed class CookPlan(PancakesSystem kitchen)
 {
@@ -46,7 +46,7 @@ public sealed class CookPlan(PancakesSystem kitchen)
         var carried = Goods.Carried(world, slot);
         if (Goods.StoreOf(world, stove) is not { } larder) return (null, "The stove has no store");
         if (carried?.Items.Find(Dishes.IsDish) is { } held) return PutAway(world, stove, larder, held);
-        if (Recipe(world, stove, larder, carried) is not { } grid) return (null, Idle(world, stove));
+        if (Recipe(world, stove, larder, carried) is not { } grid) return (null, Idle(stove));
 
         string dish = NameOf(grid);
         if (Dishes.Make(world, grid, kitchen.Catalogue) is not { } probe) return (null, $"Can't make {dish}");
@@ -105,8 +105,9 @@ public sealed class CookPlan(PancakesSystem kitchen)
     string IngredientName(string id) => kitchen.Catalogue.Find(id)?.Name ?? id;
 
     /// <summary>
-    /// What the cook makes: the oldest order not yet covered by dishes in the base whose ingredients the base holds, else the stove's recipe while
-    /// the base holds fewer of it than its orders and its extras.
+    /// What the cook makes: the oldest order not yet covered by dishes in the base whose ingredients the base holds, else the first line of the
+    /// stove's bill the base holds fewer of than its orders and its keep-ready count and can make, else the first such line it can't make (so the
+    /// Cook line names what it is short of). Null when nothing is wanted.
     /// </summary>
     RecipeGrid? Recipe(World world, BuildSite stove, Inventory larder, Inventory? carried)
     {
@@ -117,23 +118,23 @@ public sealed class CookPlan(PancakesSystem kitchen)
             if (Base.DishCount(world, stove, key) < ordered && InBase(world, stove, wanted, larder, carried)) return wanted;
         }
 
-        if (kitchen.StoveRecipe(stove.Id) is not { } own) return null;
-
-        int owed = orders.Where(o => o.Key == own).Sum(o => o.Count) + kitchen.Extras(own);
-        return Base.DishCount(world, stove, own) < owed ? RecipeGrid.FromKey(own) : null;
+        var lacking = kitchen.Bill(stove.Id)
+            .Where(line => Base.DishCount(world, stove, line.Key) < orders.Where(o => o.Key == line.Key).Sum(o => o.Count) + line.Keep)
+            .Select(line => RecipeGrid.FromKey(line.Key))
+            .ToList();
+        return lacking.FirstOrDefault(grid => InBase(world, stove, grid, larder, carried)) ?? lacking.FirstOrDefault();
     }
 
     /// <summary>
-    /// Why a cook with nothing to make does nothing: no recipe on the stove, or its extras are ready (or set to none).
+    /// Why a cook with nothing to make does nothing: an empty bill, or every line's dishes ready (or made only to order).
     /// </summary>
-    string Idle(World world, BuildSite stove)
+    string Idle(BuildSite stove)
     {
-        if (kitchen.StoveRecipe(stove.Id) is not { } own) return "No orders and no recipe set on the stove";
+        var bill = kitchen.Bill(stove.Id);
+        if (bill.Count == 0) return "No orders and nothing on the stove's bill";
+        if (bill.All(line => line.Keep == 0)) return "Waiting for orders. The bill's dishes are made only to order";
 
-        string dish = NameOf(RecipeGrid.FromKey(own));
-        if (kitchen.Extras(own) == 0) return $"Waiting for orders. {dish} is made only to order";
-
-        return $"{Base.DishCount(world, stove, own)} {dish} ready. Waiting for orders";
+        return "Waiting for orders. Every dish on the bill has enough ready";
     }
 
     #region Legs
