@@ -5,6 +5,7 @@ using HouseOfPancakes.Recipes;
 using HouseOfPancakes.Records;
 using Meitou.Data;
 using Meitou.Data.Gameplay;
+using Meitou.Data.Gameplay.Bodies;
 using Meitou.Data.Gameplay.Construction;
 using Meitou.Simulation;
 using Meitou.Simulation.Bodies;
@@ -61,6 +62,35 @@ public sealed class CookTests
         Assert.Equal(Base.FrontOf(rig.Stove, KitchenRecords.StoveFront), leg.Point);
         Assert.Equal(DishValue.CookHours, leg.Hours);
         Assert.Equal(CookPlan.Cooking, leg.Bar);
+    }
+
+    [Fact]
+    public void The_cook_learns_during_a_dish_and_stops_when_the_job_is_cancelled()
+    {
+        var rig = new Rig();
+        rig.Stock(rig.Stove, rig.Bread, 1);
+        rig.Stock(rig.Stove, rig.Meat, 1);
+        var world = rig.World;
+        var cooks = rig.Kitchen.CookJobs;
+        var stats = new CharacterStats();
+        var cook = new CharacterCold { Stats = stats, Race = new RaceData(), IsPlayer = true };
+        cook.Jobs.Add(new PermaJob(Cooks.Type, rig.Stove.Id));
+        var at = Assert.Single(rig.Plan()!).Point;
+        int slot = world.Characters.Spawn(new CharacterHot { Position = at, Health = 100 }, cook, 0).Slot;
+        float before = stats.Stored(StatsEnumerated.Cooking);
+        cooks.Start(world, slot, 0);
+        world.Characters.Next[slot].Task = (byte)CharacterTask.Idle;
+        cooks.Step(world);
+        Assert.Equal(before, stats.Stored(StatsEnumerated.Cooking));
+
+        world.GameHours += DishValue.CookHours / 2;
+        cooks.Step(world);
+        float halfway = stats.Stored(StatsEnumerated.Cooking);
+        Assert.True(halfway > before);
+        cooks.Stop(world, slot, 0);
+        world.GameHours += DishValue.CookHours;
+        cooks.Step(world);
+        Assert.Equal(halfway, stats.Stored(StatsEnumerated.Cooking));
     }
 
     [Fact]
