@@ -169,6 +169,11 @@ public sealed class PancakesSystem(
     /// </summary>
     public string? StoveRecipe(string site) => _stoves.GetValueOrDefault(site);
 
+    /// <summary>
+    /// How many extras of a recipe stoves' cooks keep ready: its book entry's, else the default.
+    /// </summary>
+    public int Extras(string key) => Book.Find(key)?.Extras ?? RecipeBook.DefaultExtras;
+
     /// <inheritdoc />
     public void Inputs(World world, IReadOnlyList<SimCommand> commands)
     {
@@ -298,6 +303,9 @@ public sealed class PancakesSystem(
             case FavouriteRecipeCommand favourite:
                 if (See(favourite.Key) is { } starred) starred.Favourite = favourite.On;
                 return true;
+            case SetExtrasCommand extras:
+                if (See(extras.Key) is { } kept) kept.Extras = Math.Clamp(extras.Extras, 0, RecipeBook.MostExtras);
+                return true;
             case SetStoveRecipeCommand stove:
                 SetStove(stove.Site, stove.Key);
                 return true;
@@ -362,7 +370,7 @@ public sealed class PancakesSystem(
     /// </summary>
     void Publish() => View = new KitchenView(
         Seed,
-        [.. Book.Entries.Select(e => new RecipeView(e.Key, e.Shown, e.Favourite, e.LastOrdered))],
+        [.. Book.Entries.Select(e => new RecipeView(e.Key, e.Shown, e.Favourite, e.LastOrdered, e.Extras))],
         _stoves.ToImmutableDictionary(StringComparer.Ordinal))
     {
         Menu = Menu.View(),
@@ -447,7 +455,11 @@ public sealed class PancakesSystem(
     public void Hash(ref StateHasher hasher)
     {
         hasher.Add(Book.Count);
-        foreach (var entry in Book.Entries) hasher.Add(entry.Favourite);
+        foreach (var entry in Book.Entries)
+        {
+            hasher.Add(entry.Favourite);
+            hasher.Add(entry.Extras);
+        }
 
         hasher.Add(_stoves.Count);
         hasher.Add(CookJobs.Busy);
@@ -516,7 +528,7 @@ public sealed record KitchenView(ulong Seed, ImmutableArray<RecipeView> Recipes,
 /// <summary>
 /// A recipe of the book as the windows show it.
 /// </summary>
-public sealed record RecipeView(string Key, string Name, bool Favourite, long LastOrdered);
+public sealed record RecipeView(string Key, string Name, bool Favourite, long LastOrdered, int Extras = RecipeBook.DefaultExtras);
 
 /// <summary>
 /// A dining table's Eat here button: the selected characters sit down there to a meal.
@@ -537,6 +549,11 @@ public sealed record RenameRecipeCommand(string Key, string Name) : SimCommand;
 /// Marks a recipe a favourite or not.
 /// </summary>
 public sealed record FavouriteRecipeCommand(string Key, bool On) : SimCommand;
+
+/// <summary>
+/// Sets how many extras of a recipe stoves' cooks keep ready (0 to <see cref="RecipeBook.MostExtras"/>), keeping the recipe in the book.
+/// </summary>
+public sealed record SetExtrasCommand(string Key, int Extras) : SimCommand;
 
 /// <summary>
 /// Sets the recipe a stove (by site id) cooks; an empty grid's key clears it.

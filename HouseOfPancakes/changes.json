@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.14.0",
+    "lines": [
+      "The cooking grid has Extras buttons: how many of a dish the cook keeps ready beyond orders. At 0 the dish is cooked only when ordered.",
+      "The stove's recipe list now shows the Serving Menu's dishes, and long names fit their buttons."
+    ]
+  },
+  {
     "version": "0.13.5",
     "lines": [
       "Dishes show their own inventory icons: casserole, grilled meat, flapjacks, taco and rice bowl."

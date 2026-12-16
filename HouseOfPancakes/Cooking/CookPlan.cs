@@ -17,7 +17,8 @@ public sealed record Leg(Vector3 Point, double Hours, Func<World, int, bool> Don
 /// The cook's next errand at a stove (docs/house-of-pancakes.md "Cook"), worked out fresh each time: put away a dish in hand, clear the stove's
 /// oldest dish to a serving table when the stove is full, fetch one missing ingredient from the base's stores into the stove (only when the base
 /// holds the whole recipe), or cook once everything is in it, the dish going into the stove. The recipe is the oldest order the base's serving
-/// tables and stoves do not already cover and the base can make, else the stove's own recipe. Null when there is nothing to do.
+/// tables and stoves do not already cover and the base can make, else the stove's own recipe until the base holds its extras. Null when there is
+/// nothing to do.
 /// </summary>
 public sealed class CookPlan(PancakesSystem kitchen)
 {
@@ -45,7 +46,7 @@ public sealed class CookPlan(PancakesSystem kitchen)
         var carried = Goods.Carried(world, slot);
         if (Goods.StoreOf(world, stove) is not { } larder) return (null, "The stove has no store");
         if (carried?.Items.Find(Dishes.IsDish) is { } held) return PutAway(world, stove, larder, held);
-        if (Recipe(world, stove, larder, carried) is not { } grid) return (null, "No orders and no recipe set on the stove");
+        if (Recipe(world, stove, larder, carried) is not { } grid) return (null, Idle(world, stove));
 
         string dish = NameOf(grid);
         if (Dishes.Make(world, grid, kitchen.Catalogue) is not { } probe) return (null, $"Can't make {dish}");
@@ -104,17 +105,35 @@ public sealed class CookPlan(PancakesSystem kitchen)
     string IngredientName(string id) => kitchen.Catalogue.Find(id)?.Name ?? id;
 
     /// <summary>
-    /// What the cook makes: the oldest order not yet covered by dishes in the base whose ingredients the base holds, else the stove's recipe.
+    /// What the cook makes: the oldest order not yet covered by dishes in the base whose ingredients the base holds, else the stove's recipe while
+    /// the base holds fewer of it than its orders and its extras.
     /// </summary>
     RecipeGrid? Recipe(World world, BuildSite stove, Inventory larder, Inventory? carried)
     {
-        foreach (var (key, ordered) in kitchen.Guests.Wanted())
+        var orders = kitchen.Guests.Wanted().ToList();
+        foreach (var (key, ordered) in orders)
         {
             var wanted = RecipeGrid.FromKey(key);
             if (Base.DishCount(world, stove, key) < ordered && InBase(world, stove, wanted, larder, carried)) return wanted;
         }
 
-        return kitchen.StoveRecipe(stove.Id) is { } own ? RecipeGrid.FromKey(own) : null;
+        if (kitchen.StoveRecipe(stove.Id) is not { } own) return null;
+
+        int owed = orders.Where(o => o.Key == own).Sum(o => o.Count) + kitchen.Extras(own);
+        return Base.DishCount(world, stove, own) < owed ? RecipeGrid.FromKey(own) : null;
+    }
+
+    /// <summary>
+    /// Why a cook with nothing to make does nothing: no recipe on the stove, or its extras are ready (or set to none).
+    /// </summary>
+    string Idle(World world, BuildSite stove)
+    {
+        if (kitchen.StoveRecipe(stove.Id) is not { } own) return "No orders and no recipe set on the stove";
+
+        string dish = NameOf(RecipeGrid.FromKey(own));
+        if (kitchen.Extras(own) == 0) return $"Waiting for orders. {dish} is made only to order";
+
+        return $"{Base.DishCount(world, stove, own)} {dish} ready. Waiting for orders";
     }
 
     #region Legs
