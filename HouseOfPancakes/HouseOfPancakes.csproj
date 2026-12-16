@@ -6,8 +6,8 @@
   -->
 
   <PropertyGroup>
-    <AssemblyName>ExampleMod</AssemblyName>
-    <RootNamespace>ExampleMod</RootNamespace>
+    <AssemblyName>HouseOfPancakes</AssemblyName>
+    <RootNamespace>HouseOfPancakes</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
@@ -15,6 +15,10 @@
     <ProjectReference Include="$(MeitouEngineDir)src/Meitou.Data/Meitou.Data.csproj" Private="false" />
     <ProjectReference Include="$(MeitouEngineDir)src/Meitou.Simulation/Meitou.Simulation.csproj" Private="false" />
     <ProjectReference Include="$(MeitouEngineDir)src/Meitou.Game/Meitou.Game.csproj" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="HouseOfPancakes.Tests" />
   </ItemGroup>
 
   <ItemGroup>

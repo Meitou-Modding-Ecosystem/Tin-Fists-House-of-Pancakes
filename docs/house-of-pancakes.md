@@ -1,0 +1,271 @@
+# Tin-Fist's House of Pancakes
+
+A restaurant: a steward seats guests, servers take orders at tables, cooks make the dishes on a 3x3 grid, a bartender mixes drinks, and guests
+pay the bill and a tip set by service quality.
+
+## Ingredients
+
+`IngredientCatalogue` reads the merged data once it loads. An ITEM goes into the grid when it is food, a narcotic or raw meat (`item function`
+3, 8 or 15), a `food crop`, Water, named an egg ("Egg" or "Eggs" as a word: Spider Eggs), or listed in the `ingredients` of a food or narcotic
+(Strawflour, Riceweed, Hemp). Mods' items count the same way, so UWE's foods join on their own.
+
+| Kind | Rule | Base game |
+| --- | --- | --- |
+| Liquid | Water, or alcohol: a narcotic with `inventory sound` 12 (the bottle sound) or a drink word in its name or description | Water, Cactus Rum, Bloodrum, Grog, Sake |
+| Starch | name holds bread, food cube, gohan, rice (not riceweed), flour, bun, loaf, dough, tortilla, cracker, biscuit, noodle, pancake, waffle or pastry | Bread, Foodcube, Gohan, Rice Bowl, Strawflour |
+| Filling | anything else | Greenfruit, Raw Meat, Dried Meat, Hashish |
+
+Worth is the game's trade value (`ItemValue`, quality 50); nutrition is a food's or raw meat's `charges` x `food quality mult`, else 0.
+The F10 row "House of Pancakes: list ingredients" lists them with their kind, worth and nutrition.
+
+## Recipes
+
+Any filled grid is a recipe. Its filled cells slide up and left (`RecipeGrid.Canonical`), so a shape smaller than the grid is one recipe
+wherever it sits; turned or mirrored it is another. With N ingredients there are (N+1)^9 grids, so they are never listed or named ahead of
+time.
+
+A grid is a drink when it holds a liquid and at least half its cells are liquid; Water alone is a drink.
+
+## Names
+
+`RecipeNamer` adapts the food cube rule to a square. Which edges of the filled cells' bounding box are starch in every cell decides the noun:
+
+| Starch edges | Dish |
+| --- | --- |
+| bottom | toast |
+| one other edge | leaning or upside down toast |
+| two at a corner | half taco |
+| top and bottom | sandwich |
+| left and right | sideways sandwich, wrap |
+| bottom and both sides (top open) | taco |
+| three, open elsewhere | sideways or upside down taco |
+| all four | calzone, pie, dumpling |
+| none, starch mixed in | bake, hash |
+
+No starch is a salad (a skewer in one line); some liquid a soup; a drink a cocktail; one ingredient in every cell a pile counted out, and a full
+grid of food cubes a 4D Foodcube. A full 3x3 dish is a mega one. The flavour is the most used filling (a drink's liquid). A 64-bit FNV-1a hash of
+the world's seed and the recipe's key picks the nouns and the nonsense around them (adjectives, a cook's name, an ending, a made up word), so a
+grid gets the same name every time in one save and a different one in another. The word lists are in `Recipes/Words.cs`; names have no dashes
+or semicolons. The F10 row "House of Pancakes: sample recipe names (count)" names random grids.
+
+## Recipe book
+
+The save keeps every recipe seen (cooked, ordered, listed or set on a menu): its name, made the first time and never made again, the player's
+own name, a favourite flag and the tick it was last ordered (`RecipeBook`, saved by `PancakesSystem`). New ingredients in a later load never
+rename a kept recipe.
+
+## Records
+
+Made in the data phase from the merged data (`Records/`), so the mod ships no game content. Saves and other mods name them by
+these ids.
+
+| Record | Id | Made from | What it is |
+| --- | --- | --- | --- |
+| Dish | `1-HouseOfPancakes.mod` | Foodcube (`43959-rebirth.mod`) | food made only by the stove, one per stack; each carries its recipe |
+| Restaurant Stove | `10-HouseOfPancakes.mod` | its own model, the Cooking Stove's (`1944-gamedata.base`) cost | an 8x8 store no hauler fills (`itemtype limit` BUILDING): only its cook puts ingredients in |
+| Serving Table | `11-HouseOfPancakes.mod` | Small Table (`3471-otto.mod`) | an 8x8 store for dishes only |
+| Welcome Stand | `12-HouseOfPancakes.mod` | its own model (a menu board), the Shop Counter's (`3469-otto.mod`) cost | no storage; its window sets the Serving Menu |
+| Dining Table (2, 4, 6 seats) | `13-`, `14-`, `15-HouseOfPancakes.mod` | 2: its own model, Small Table's (`3471-otto.mod`) cost; Table (`3472-otto.mod`), Round table (`900-gamedata.base`) | the game's `table` function (`14498-gamedata.base`), no storage; guests sit round it |
+| Dining at the restaurant | `90-HouseOfPancakes.mod` | new `AI_TASK`, task type 5303, urgent | the guest goal, added to every race's and the player faction's `AI Goals` |
+| A meal at the restaurant | `91-HouseOfPancakes.mod` | new `AI_TASK`, task type 5305, urgent | the squad meal goal, added to the player faction's `AI Goals` |
+| Restaurant guests | `1002-` to `1306-HouseOfPancakes.mod` | each guest kind's squad template | `1000 + 100 x kind + size`: the leader plus size - 1 of its first member, `dont multiply` |
+
+The pieces sit in the RESTAURANT build menu and found a player outpost where they stand, once Culinary Arts is done.
+
+Own models (`Structures/`, docs/structures.md): `welcome-stand.glb` (block 0, building `900000-`), `restaurant-stove.glb` (block 1,
+`900100-`) and `dining-table-2.glb` (block 2, `900200-`, turned 90 degrees so its place mats face front and back), imported into the deployed mod and unlocked by nothing on their own. A piece copies its model's building, keeping its stand-in's
+`construction` and `build materials`; where the data has no model (tests, tools reading the game alone) it copies the stand-in's look.
+The stove on its own model has three of the game's use nodes (`1183-gamedata.base`) 0.8 m in front of its centre, at its left, middle and
+right, so anyone using it (its store, a Use order) walks to the nearest one at the front; its cook stands at the middle one.
+The Welcome Stand on its own model has one, 0.9 m to the right of its painted front as guests face it and 0.2 m forward, facing out: its
+steward's post, where it stands beside the sign looking the way the sign does.
+
+## Research
+
+First research bench projects, paid in Books like the game's own Cooking (`Records/ResearchRecords.cs`, Crafting list):
+
+| Project | Id | Cost | Hours | Needs | Unlocks |
+| --- | --- | --- | --- | --- | --- |
+| Culinary Arts | `80-HouseOfPancakes.mod` | 3 Books | 5 | | Restaurant Stove, Serving Table, Welcome Stand, the dining tables |
+| Mixology | `81-HouseOfPancakes.mod` | 3 Books | 4 | Culinary Arts | serving drinks |
+
+## Cooking grid
+
+An owned Restaurant Stove's panel has a Cooking grid button. Its window (`Kitchen/StoveWindow.cs`):
+
+- Left: the Serving Menu's approved ingredients (every ingredient until some are approved). Drag one onto a cell, or pick a cell and click an ingredient to fill it; the pick then moves to the next empty cell.
+- Centre: the 3x3 grid (right click empties a cell), the recipe's name (type a new one, Enter keeps it; empty brings the made one back), its
+  worth, nutrition and service quality, Mark as favourite, Set on stove (an empty grid clears the stove) and Clear grid.
+- Right: the stove's recipe, favourites and recipes ever ordered. Clicking one loads it; over a grid in progress it asks first.
+
+The stove's recipe is saved per building with the recipe book.
+
+## Cook
+
+The Restaurant Stove offers "Work as: Cook" (task type 5301). A cook cooks to order, else the stove's recipe on repeat (`Cooking/CookPlan.cs`),
+one errand at a time:
+
+1. A dish in hand goes to the base's nearest serving table with room.
+2. The recipe is the oldest guest order that the base's serving tables and stoves hold fewer dishes of than are ordered and whose ingredients
+   the base holds; with none, the stove's recipe. With neither, or no serving table with room, the cook does nothing.
+3. Otherwise the cook fetches the first ingredient the stove lacks from the base's nearest store holding it (as many as the recipe still needs)
+   and puts it in the stove. It starts only when the stove, its hands and the stores hold the whole recipe between them.
+4. Once the stove holds the whole recipe, the cook cooks it for 10 game minutes under a "Cooking" bar, the stove's ingredients are used up and
+   the dish goes to a serving table.
+
+The base is the stove's outpost; a stove in no outpost reaches 125 m. Stoves and serving tables are never fetched from.
+
+## Dishes
+
+A dish is a Dish item whose tag (under `house.of.pancakes`) holds its recipe's key. Its charges are the recipe's nutrition, so eating it feeds
+what its ingredients would. A trader prices it as the Dish record scaled to the recipe's worth (`PancakesSystem.Price`). Its tooltip shows the
+recipe's name from the save's book and its worth. A recipe cooked for the first time enters the book.
+
+## Welcome stand
+
+An owned Welcome Stand's panel has a Serving Menu button. Its window (`Kitchen/WelcomeWindow.cs`) sets the save's one Serving Menu
+(`Kitchen/ServingMenu.cs`, saved with the recipe book). The window is 1560 by 680 pixels, narrower or shorter where the screen lacks room
+(20 pixels kept from its sides and bottom); the right column takes the width gained or lost.
+
+- Top: the opening hours (open all day until changed; hours that pass midnight wrap round), the largest group let in (2 to 6, at first 6) and
+  the groups a day (0 to 12, at first 4).
+- Left: every ingredient with how many the stand's base holds, an On/Off switch to approve it for cooking, and a button to show only those in
+  the base. The names drag onto the grid.
+- Centre: the grid as on the stove, but a right click on an empty cell marks it X (kept empty by the search). Check Recipes lists the best X
+  recipes of the approved ingredients (Check Recipes, above), filled cells fixed and X cells left out.
+- Right: the found recipes with their service quality, each name at its bar's left and cut with three dots where too long (its tooltip shows
+  the whole); a click loads one into the grid, its switch puts it on the menu.
+- Dish shapes (beside the found recipes' count) opens a help over the window (`Kitchen/ShapeGuide.cs`): every shape of Names below drawn as a
+  small grid of starch, food and liquid cells, with its rule and the words its dishes are named with.
+- Bottom: the menu's dishes (at most 6), each with its ingredients in three rows and a Take off button.
+
+## Dining tables
+
+A table seats 2, 4 or 6 (`Guests/Seating.cs`). It works as the game's tables (function 16, BF_TABLE), so a Stool, Old Stool, Sitting Box or
+Sitting Pillow near it turns its sitter towards it (engine docs/game/ai-tasks.md "Seat facing"). Its seats go evenly round it from its front, each 4 units past its edge as the game's footprint
+measures it (10 units from its centre where there is no measure), the sitter facing the table. A group sits at one table: among the player's
+tables within 100 m of the stand that no group holds and that seat it, the one with the fewest seats, then the nearest.
+
+## Guests
+
+Guest groups (`Guests/Dining.cs`) are the kinds Bathhouse sends: drifters, traders, bounty hunters and Shek, whichever are at peace with the
+player. Until the reputation milestone every kind may come.
+
+- A group sets out when the restaurant is open, the menu holds a dish, a Welcome stand has a dining table within 100 m, no pause is on, fewer
+  than *Most guest groups at once* (setting, 2) are out, and the open hours shared by the stand's groups a day have passed since the last
+  (4 a day open all day: one every 6 hours).
+- Its size is rolled from 2 up to the menu's largest group and the stand's largest table. It spawns 80 to 150 m away as a held platoon and walks
+  to the stand, where its people wait side by side 4 m in front of it.
+- The group arrives when the first of it reaches the stand. The steward seats it (below); waiting more than 1 hour first lowers its tip.
+- A group still unserved 4 hours after it arrived leaves hungry, and no group comes for 3 days.
+- Seated guests sit on the game's chairs round their table, one each in place order, through the engine's own sitting (`ProductionSystem.SitOn`:
+  they walk there, sit facing the table and play the chair's clip). A table's chairs (`Guests/Chairs.cs`) are the player's finished chairs that
+  face the nearest table (chair function flags 1: Stool, Old Stool, Sitting Box, Sitting Pillow) within 15 units of its edge (25 from its
+  centre where there is no measure) whose nearest table is this one; a bench or throne faces its own way and is not one. A chair another guest
+  holds, or one the game would not seat it on (taken, shut off), is skipped. A guest with no chair sits on the floor at a seat of the table,
+  those more than 6 units from the group's chairs first. One whose chair is lost on the way (someone sat there first, it was torn down) sits on
+  the floor instead. The chair is saved; after a load the guest is seated on it again.
+- A guest's status box says what it waits for and the hours before its group leaves. The stand's
+  panel shows how many wait to be seated and any pause; a table's shows the group seated there.
+- Debug row "send guests (kind)" sends a group now, whatever the hours and pacing.
+- A group leaves once every guest has paid. One leaving hungry (above) still pays for the dishes eaten; a group where nobody is left unserved
+  never leaves hungry.
+
+## Steward
+
+The Welcome Stand offers "Work as: Seat Guests" (task type 5302, `Guests/Stewards.cs`), a permanent job. The steward stands at its post beside
+the stand's painted front, facing out (above). When a group waits and a table fits it, a steward standing at its post seats it: the steward walks to the table and back,
+and the guests walk to their seats. Without a steward on duty a group waits until it leaves.
+
+## Server
+
+Every dining table offers "Work as: Serve Tables" (task type 5304, `Guests/Servers.cs`), a permanent job serving every table within 100 m of the
+one it was given at. A free server picks, in this order, an errand no other server holds:
+
+1. A dish it carries, to the guest who ordered it.
+2. The bill, to a group whose guests have all eaten.
+3. Orders, from a seated group (the longest seated first). Once the server has stood there 5 seconds, each guest who has sat for its rolled
+   10 to 30 seconds orders; when all have, the server walks to the base's nearest Restaurant Stove and calls the orders ("Order in! 2 ...").
+4. An ordered dish waiting on the base's serving tables or stoves, fetched into its hands (the oldest order first).
+
+With nothing to do it stands in front of its table.
+
+## Service
+
+- A guest orders a dish picked at random from the Serving Menu, says it in a speech bubble and, with *Show orders on screen* (setting, on), the
+  order shows as a notice. The stove's window lists recipes ordered.
+- The guest's status box says what it waits for (a table, a server, the dish, the bill); the table's panel lists each order with its hours.
+- A guest served the dish it ordered eats for 10 to 30 seconds, then waits for the bill. A dish cooked within 4 game hours of reaching the table
+  is fresh (each dish keeps its cooking hour in the tag `house.of.pancakes.cooked`).
+- At the bill every guest who ate pays (below) and the group leaves.
+
+## Squad meals
+
+An owned dining table's panel has an Eat here button (`Guests/Meals.cs`). The player's selected living people who are not at a meal already sit
+down there, as many as the table seats, while no guest group holds it:
+
+- Each needs a dish: the first it carries, else one on the base's serving tables beyond the number guests have ordered of that recipe. One without
+  is left out and the player is told.
+- They take the table's chairs no guest or diner holds, as guests do (Guests above), the rest floor seats clear of them. Guests are not seated
+  at a table a meal holds, nor given its chairs.
+- The meal goal (task type 5305) runs from the walk to the last bite, so other mods can read a meal by its row (`cold.Running.Row`).
+- Seated, each eats for 10 to 30 seconds: the dish is used up and feeds its charges (a hundredth of a hunger point each) up to a full stomach.
+  Then it gets up. No bill. With no dish left by then it gets up hungry and the player is told.
+- An order of the player's, a fight or anything else that takes a diner ends its meal. The table's panel shows how many eat there. Diners are
+  saved.
+
+## Bills
+
+A guest pays its dish's worth x (1 + (the recipe's service quality + the service's) / 100), never below 0 (`Guests/Bills.cs`). The service's:
+
+| What | Percent |
+| --- | --- |
+| Served over 2 game hours after ordering | -10 |
+| Served over 3 game hours after ordering | -30 (instead) |
+| No decoration within 100 m of the table | -20 |
+| Each decoration within 100 m | +2, at most +10 |
+| Seated more than 1 hour after reaching the stand | -20 |
+| Fresh | +20 |
+
+Decorations (`Guests/Decorations.cs`) are Bathhouse's (every piece of its build menu whose text starts "Decoration:"), counted by record id when
+it loads, and every building unlocked by a research project named "Interior Decorating Items and Houseplants" (any case) in the loaded data:
+Universal Wasteland Expansion's 70 potted houseplants. The list is read when the mod loads, so nothing counts without UWE. Bathhouse counts
+the same research's unlocks.
+
+## Value
+
+| What | Rule |
+| --- | --- |
+| Worth | ingredients' worth x (1 + 2% x cooking hours); cooking takes a flat 10 game minutes. Guests pay the full worth, not a trader's sale price, and the tip is the only markup |
+| Nutrition | the ingredients' summed |
+| Service quality | +5% per cell used, +20% per different ingredient, +10% for alcohol in a dish that is not a drink |
+
+## Check Recipes
+
+The Welcome stand and the cocktail bar list the best X recipes (at most 5000) of the active ingredients (`RecipeSearch`). A cell marked X is
+never used; a cell holding an ingredient keeps it in every recipe. The search walks (cells used, different ingredients) from the highest
+service quality down and, within one, mixes the ingredients across all cells first; it stops once it has X that nothing left can beat. The
+same inputs always give the same list.
+
+## Fiefdom
+
+`Guests/FiefdomDraw`. With [Fiefdom](https://github.com/teppuM/meitou-fiefdom) (0.8.1) loaded, a player town with a built Welcome stand (its own
+town, or its parent building's) gains Fiefdom visitor draw equal to two staffed single-category shop counters, 2 × 1.25 = 2.5, however many
+stands it has. Fiefdom sends a group every `VisitorHours / (1 + 0.35 × draw)` hours (at least 3), up to `1 + floor(draw / 2)` groups at once
+(at most 4), and fills each visitor's purse by draw. A Harmony postfix on Fiefdom's `FiefdomSystem.VisitorDrawOf`, found by name in
+`Initialize`, so the mod never references Fiefdom; without it nothing is patched, and a Fiefdom without that method only gets a log line.
+Fiefdom's town window still lists only its own shops and inn in the visitors line.
+
+## Design
+
+The owner's rules for the parts still to come:
+
+- Drinks are ordered first when the drinks menu is on, and billed like food.
+- The restaurant's own decorations count here and in Bathhouse's soak quality.
+- A server plays a talk animation while taking and calling orders.
+
+## What's new
+
+Once a world runs, when the mod is newer than the version the player last saw, the shared What's new window (GutenStructure
+docs/whats-new.md) lists each release since from `HouseOfPancakes/changes.json` (newest first). Its X, Esc or a click outside it closes it and keeps
+the version in the hidden setting `SeenVersion`. Each player-facing version bump adds an entry at the top.
