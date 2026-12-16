@@ -1,3 +1,4 @@
+using HouseOfPancakes.Cooking;
 using HouseOfPancakes.Kitchen;
 using HouseOfPancakes.Recipes;
 using HouseOfPancakes.Records;
@@ -10,8 +11,8 @@ namespace HouseOfPancakes.Tests;
 
 /// <summary>
 /// The stove's cooking grid window (docs/house-of-pancakes.md "Cooking grid"): opened by the stove's panel button only, it fits a small
-/// screen, lists the Serving Menu's dishes, loading a recipe then pressing Set on stove queues that recipe for the stove, and the extras buttons
-/// step the grid's dish's extras.
+/// screen, lists the Serving Menu's dishes and favourites, a click on one or Add to bill puts it on the stove's bill, and a bill line's buttons
+/// step how many to keep ready.
 /// </summary>
 public sealed class StoveWindowTests
 {
@@ -36,28 +37,33 @@ public sealed class StoveWindowTests
     public void The_window_shows_once_opened_and_fits_a_small_screen()
     {
         var (host, _, sent) = Host();
-        Assert.DoesNotContain(Arrange(host), c => c.Caption == "Set on stove");
+        Assert.DoesNotContain(Arrange(host), c => c.Caption == "Clear grid");
 
         Actions(host, sent, Ids.Stove, owned: true).Single().Press();
         var controls = Arrange(host);
 
-        var window = controls.First(c => c.Caption == "Set on stove");
+        var window = controls.First(c => c.Caption == "Clear grid");
         Assert.Equal(RecipeGrid.Cells, controls.Count(c => c.Argument is { Length: 1 } a && char.IsDigit(a[0])));
         Assert.All(controls, c => Assert.True(c.Bounds.Y + c.Bounds.Height <= ScreenHeight || c.Bounds.Height == 0, $"{c.Caption} at {c.Bounds}"));
         Assert.True(window.Bounds.X >= 0);
     }
 
     [Fact]
-    public void A_listed_recipe_loads_into_the_grid_and_goes_on_the_stove()
+    public void A_listed_favourite_and_the_grids_dish_go_on_the_stoves_bill()
     {
         var (host, system, sent) = Host();
         system.Inputs(NewWorld(), [new FavouriteRecipeCommand(Toast.Key, true) { Tick = 1 }]);
         Actions(host, sent, Ids.Stove, owned: true).Single().Press();
 
-        host.Dispatch(Arrange(host).First(c => c.Argument == Toast.Key));
-        host.Dispatch(Arrange(host).Single(c => c.Caption == "Set on stove"));
+        host.Dispatch(Arrange(host).Single(c => c.Argument == Toast.Key));
+        Assert.Equal(new ToggleBillCommand("site-1", Toast.Key) { Tick = 7 }, sent[^1]);
 
-        Assert.Contains(new SetStoveRecipeCommand("site-1", Toast.Key) { Tick = 7 }, sent);
+        system.Inputs(NewWorld(), [sent[^1]]);
+        host.Dispatch(Arrange(host).Single(c => c.Argument == Toast.Key && c.Caption.StartsWith("1. ", StringComparison.Ordinal)));
+        Assert.Equal("Remove from bill", Arrange(host).Single(c => c.Caption.EndsWith(" bill", StringComparison.Ordinal)).Caption);
+        host.Dispatch(Arrange(host).Single(c => c.Caption == "Remove from bill"));
+
+        Assert.Equal(new ToggleBillCommand("site-1", Toast.Key) { Tick = 7 }, sent[^1]);
     }
 
     [Fact]
@@ -71,22 +77,20 @@ public sealed class StoveWindowTests
     }
 
     [Fact]
-    public void The_extras_buttons_step_the_grid_dishs_extras()
+    public void A_bill_lines_buttons_step_how_many_to_keep_ready()
     {
         var (host, system, sent) = Host();
-        system.Inputs(NewWorld(), [new FavouriteRecipeCommand(Toast.Key, true) { Tick = 1 }]);
+        system.Inputs(NewWorld(), [new ToggleBillCommand("site-1", Toast.Key) { Tick = 1 }]);
         Actions(host, sent, Ids.Stove, owned: true).Single().Press();
-        Assert.DoesNotContain(Arrange(host), c => c.Argument is "+1" or "-1" && c.Enabled);
 
-        host.Dispatch(Arrange(host).First(c => c.Argument == Toast.Key));
-        Assert.False(Arrange(host).Single(c => c.Argument == "-1").Enabled);
-        host.Dispatch(Arrange(host).Single(c => c.Argument == "+1"));
-        Assert.Equal(new SetExtrasCommand(Toast.Key, RecipeBook.DefaultExtras + 1) { Tick = 7 }, sent[^1]);
+        Assert.False(Arrange(host).Single(c => c.Caption == "-" && c.Argument == Toast.Key).Enabled);
+        host.Dispatch(Arrange(host).Single(c => c.Caption == "+" && c.Argument == Toast.Key));
+        Assert.Equal(new BillKeepCommand("site-1", Toast.Key, StoveBills.NewKeep + 1) { Tick = 7 }, sent[^1]);
 
         system.Inputs(NewWorld(), [sent[^1]]);
-        host.Dispatch(Arrange(host).Single(c => c.Argument == "-1"));
+        host.Dispatch(Arrange(host).Single(c => c.Caption == "-" && c.Argument == Toast.Key));
 
-        Assert.Equal(new SetExtrasCommand(Toast.Key, RecipeBook.DefaultExtras) { Tick = 7 }, sent[^1]);
+        Assert.Equal(new BillKeepCommand("site-1", Toast.Key, StoveBills.NewKeep) { Tick = 7 }, sent[^1]);
     }
 
     /// <summary>

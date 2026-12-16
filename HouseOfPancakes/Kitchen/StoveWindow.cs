@@ -1,4 +1,6 @@
+using System.Collections.Immutable;
 using System.Globalization;
+using HouseOfPancakes.Cooking;
 using HouseOfPancakes.Recipes;
 using HouseOfPancakes.Records;
 using Meitou.Game.Ui;
@@ -9,9 +11,9 @@ namespace HouseOfPancakes.Kitchen;
 
 /// <summary>
 /// The stove's cooking grid window (docs/house-of-pancakes.md "Cooking grid"), opened by the Cooking grid button on an owned stove's panel: the
-/// Serving Menu's ingredients on the left (every ingredient until the Welcome stand approves some), the 3x3 grid in the middle with its favourite
-/// button and name box, the grid's dish's extras beside its bottom row, and the stove's, favourite and recently ordered recipes on the right. Set on
-/// stove queues the grid's recipe for the stove.
+/// Serving Menu's ingredients on the left (every ingredient until the Welcome stand approves some), the 3x3 grid with its favourite button and
+/// name box, the stove's bill (its dishes in the order added, each with how many to keep ready), and the Serving Menu's and favourite dishes on
+/// the right, a click adding one to the bill or taking it off.
 /// </summary>
 public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand> enqueue, Func<long> tick) : IUiExtension
 {
@@ -20,7 +22,7 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
     /// <summary>
     /// The window's size and distance from the top of the screen.
     /// </summary>
-    const float Width = 980, Height = 600, Top = 90;
+    const float Width = 1260, Height = 600, Top = 90;
 
     /// <summary>
     /// The margin around the window's contents and the gap between rows.
@@ -28,9 +30,14 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
     const float Margin = 14, Gap = 6;
 
     /// <summary>
-    /// The side lists' width and a grid cell's side.
+    /// The ingredient list's, the bill's and the dish list's widths, and a grid cell's side.
     /// </summary>
-    const float ListWidth = 250, Cell = 112;
+    const float IngredientsWidth = 220, BillWidth = 300, DishesWidth = 280, Cell = 112;
+
+    /// <summary>
+    /// A bill line's step buttons' and count's widths.
+    /// </summary>
+    const float StepWidth = 30, CountWidth = 34;
 
     /// <summary>
     /// The most characters of the Cook line on its panel button; the whole line is its tooltip.
@@ -38,30 +45,35 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
     const int CookLineChars = 40;
 
     /// <summary>
-    /// The extras box's width, and its step buttons' width.
+    /// The keep-ready count's tooltip.
     /// </summary>
-    const float ExtrasWidth = 112, StepWidth = 30;
+    const string KeepTip =
+        "How many of this dish the cook keeps ready in the base beyond the guests' orders. At 0 the cook makes it only when a guest orders it.";
 
     /// <summary>
-    /// The extras box's tooltip.
+    /// The bill's help lines under its dishes.
     /// </summary>
-    const string ExtrasTip =
-        "How many of this dish the cook keeps ready beyond the guests' orders. At 0 the cook makes it only when a guest orders it.";
+    static readonly string[] BillHelp =
+    [
+        "The cook makes guests' orders first,",
+        "then the first dish here with too few ready.",
+        "The number is how many to keep ready.",
+    ];
 
     /// <summary>
     /// The grid's left edge.
     /// </summary>
-    static float GridLeft => Margin + ListWidth + 3 * Margin;
+    static float GridLeft => Margin + IngredientsWidth + 2 * Margin;
 
     /// <summary>
-    /// The top of the grid's buttons (the favourite button, then the cells).
+    /// The bill's left edge.
     /// </summary>
-    static float GridTop => Margin + UiParts.Line + Gap;
+    static float BillLeft => GridLeft + 3 * Cell + 2 * Gap + 2 * Margin;
 
     /// <summary>
-    /// The top of the grid's bottom row of cells, where the extras box starts.
+    /// The top of the columns, under the title.
     /// </summary>
-    static float BottomRow => GridTop + UiParts.Line + Gap + 2 * (Cell + Gap);
+    static float ColumnTop => Margin + UiParts.Line + Gap;
 
     #endregion
 
@@ -90,7 +102,7 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
     /// <summary>
     /// The registered actions.
     /// </summary>
-    (string Close, string SetStove, string Clear, string Extras) _keys;
+    (string Close, string Toggle, string Clear, string More, string Less) _keys;
 
     /// <inheritdoc />
     public string Id => HouseOfPancakesMod.Id;
@@ -108,9 +120,10 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
         _grid.Register(registration, "stove");
         _keys = (
             registration.RegisterAction("stove-close", _ => _stove = null),
-            registration.RegisterAction("stove-set", _ => SetStove()),
+            registration.RegisterAction("stove-toggle", context => Toggle(context.Argument)),
             registration.RegisterAction("stove-clear", _ => _grid.Reset()),
-            registration.RegisterAction("stove-extras", context => Extras(context.Argument)));
+            registration.RegisterAction("stove-more", context => Keep(context.Argument, +1)),
+            registration.RegisterAction("stove-less", context => Keep(context.Argument, -1)));
 
         registration.AddBuildingActions(Lines);
         string control = registration.RegisterControl("stove", Window);
@@ -125,7 +138,7 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
         var building = context.Building;
         if (!building.Owned || building.Record != Ids.Stove || building.SiteId is not { } site) return [];
 
-        var open = new UiBuildingAction("Cooking grid", "Set the dish this stove's cook makes.", () => Open(site, building.Name));
+        var open = new UiBuildingAction("Cooking grid", "Set the dishes this stove's cook makes.", () => Open(site, building.Name));
         if (system()?.View.CookLines.GetValueOrDefault(site) is not { } why) return [open];
 
         string line = "Cook: " + why;
@@ -133,43 +146,43 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
     }
 
     /// <summary>
-    /// Opens the window for a stove, its grid showing the stove's recipe.
+    /// Opens the window for a stove, its grid showing the first dish of its bill.
     /// </summary>
     void Open(string site, string name)
     {
         _stove = site;
         _stoveName = name;
         _grid.Reset();
-        if (system()?.View.Stoves.GetValueOrDefault(site) is { } key) _grid.Editor.Load(key);
+        if (system()?.View.BillOf(site) is { Length: > 0 } bill) _grid.Editor.Load(bill[0].Key);
     }
 
     /// <summary>
-    /// Sets the grid's recipe on the stove (an empty grid clears it), saving a typed name with it.
+    /// Adds a dish to the stove's bill or takes it off: the argument's recipe, or the grid's when it is empty (saving a typed name with it).
     /// </summary>
-    void SetStove()
+    void Toggle(string argument)
     {
         if (_stove is not { } site) return;
 
-        _grid.SaveDraft();
-        Send(new SetStoveRecipeCommand(site, _grid.Editor.Grid.Key) { Tick = 0 });
+        string key = argument;
+        if (key.Length == 0)
+        {
+            _grid.SaveDraft();
+            key = _grid.Editor.Grid.Key;
+        }
+
+        Send(new ToggleBillCommand(site, key) { Tick = 0 });
     }
 
     /// <summary>
-    /// Steps the grid's dish's extras by the button's argument (+1 or -1), within 0 to <see cref="RecipeBook.MostExtras"/>.
+    /// Steps how many of a bill line's dish (the argument) the cook keeps ready.
     /// </summary>
-    void Extras(string argument)
+    void Keep(string key, int step)
     {
-        var grid = _grid.Editor.Grid;
-        if (grid.IsEmpty || system() is not { } kitchen || !int.TryParse(argument, CultureInfo.InvariantCulture, out int step)) return;
+        if (_stove is not { } site || system() is not { } kitchen) return;
+        if (kitchen.View.BillOf(site).FirstOrDefault(l => l.Key == key) is not { } line) return;
 
-        int extras = Math.Clamp(ExtrasOf(kitchen, grid.Key) + step, 0, RecipeBook.MostExtras);
-        Send(new SetExtrasCommand(grid.Key, extras) { Tick = 0 });
+        Send(new BillKeepCommand(site, key, Math.Clamp(line.Keep + step, 0, StoveBills.MostKeep)) { Tick = 0 });
     }
-
-    /// <summary>
-    /// The extras of a recipe as the book shows them, the default for one never seen.
-    /// </summary>
-    static int ExtrasOf(PancakesSystem kitchen, string key) => kitchen.View.Find(key)?.Extras ?? RecipeBook.DefaultExtras;
 
     /// <summary>
     /// Queues a command for the next tick.
@@ -186,16 +199,18 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
     public UiNode Window(UiFrameContext? frame)
     {
         _parts.Begin();
-        if (_stove is null || system() is not { } kitchen) return new UiNode(_parts.Node) { Visible = false };
+        if (_stove is not { } site || system() is not { } kitchen) return new UiNode(_parts.Node) { Visible = false };
 
         var placement = new UiPlacement(Width, Height, Left: new UiLength(-Width / 2, 0.5f), Top: Top);
         var window = new UiNode(_parts.Node) { Placement = placement, Style = _parts.Styles.Window };
         window.Children.Add(_parts.Text($"Cooking grid: {_stoveName}", _parts.Styles.Title, Margin, Margin, Width - 3 * Margin - 80));
         window.Children.Add(_parts.Press("Close", _keys.Close, "", Width - Margin - 80, Margin, 80));
 
+        var bill = kitchen.View.BillOf(site);
         Ingredients(window, kitchen);
-        Centre(window, kitchen);
-        Recipes(window, kitchen, frame);
+        Centre(window, kitchen, bill);
+        Bill(window, kitchen, bill, frame);
+        Dishes(window, kitchen, bill, frame);
         if (_grid.Question(kitchen, Width, Height) is { } question) window.Children.Add(question);
         return window;
     }
@@ -205,88 +220,116 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
     /// </summary>
     void Ingredients(UiNode window, PancakesSystem kitchen)
     {
-        float top = Margin + UiParts.Line + Gap;
-        window.Children.Add(_parts.Text("Ingredients", _parts.Styles.Text, Margin, top, ListWidth));
-        var list = _parts.Scroll("ingredients", Margin, top + UiParts.Line, ListWidth, Height - top - UiParts.Line - Margin);
-        foreach (var ingredient in kitchen.Approved()) list.Children.Add(_grid.IngredientButton(ingredient.Id, ingredient.Name, ListWidth - 20));
+        float top = ColumnTop;
+        window.Children.Add(_parts.Text("Ingredients", _parts.Styles.Text, Margin, top, IngredientsWidth));
+        var list = _parts.Scroll("ingredients", Margin, top + UiParts.Line, IngredientsWidth, Height - top - UiParts.Line - Margin);
+        foreach (var ingredient in kitchen.Approved())
+            list.Children.Add(_grid.IngredientButton(ingredient.Id, ingredient.Name, IngredientsWidth - 20));
 
         window.Children.Add(list);
     }
 
     /// <summary>
-    /// The grid, its dish's extras and the stove's buttons.
+    /// The grid, then Add to bill (Remove from bill when the grid's dish is on it) and Clear grid.
     /// </summary>
-    void Centre(UiNode window, PancakesSystem kitchen)
+    void Centre(UiNode window, PancakesSystem kitchen, ImmutableArray<BillLine> bill)
     {
         float left = GridLeft;
-        float top = GridTop;
+        float top = ColumnTop;
         top += _grid.Build(window, kitchen, left, top) + Gap;
-        ExtrasBox(window, kitchen, left + _grid.Width + 2 * Margin);
 
+        var grid = _grid.Editor.Grid;
+        bool on = !grid.IsEmpty && bill.Any(l => l.Key == grid.Key);
+        bool enabled = !grid.IsEmpty && (on || bill.Length < StoveBills.MostLines);
         float half = (_grid.Width - Gap) / 2;
-        window.Children.Add(_parts.Press("Set on stove", _keys.SetStove, "", left, top, half));
+        window.Children.Add(_parts.Press(on ? "Remove from bill" : "Add to bill", _keys.Toggle, "", left, top, half,
+            style: on ? _parts.Styles.Chosen : null, enabled: enabled));
         window.Children.Add(_parts.Press("Clear grid", _keys.Clear, "", left + half + Gap, top, half));
     }
 
     /// <summary>
-    /// Beside the grid's bottom row: how many extras of the grid's dish the cook keeps ready, with - and + buttons (off while the grid is empty).
+    /// The stove's bill: each dish in the order added, its name loading it into the grid, and - and + around how many to keep ready.
     /// </summary>
-    void ExtrasBox(UiNode window, PancakesSystem kitchen, float left)
+    void Bill(UiNode window, PancakesSystem kitchen, ImmutableArray<BillLine> bill, UiFrameContext? frame)
     {
-        var grid = _grid.Editor.Grid;
-        bool dish = !grid.IsEmpty;
-        int extras = dish ? ExtrasOf(kitchen, grid.Key) : 0;
-        float top = BottomRow;
-        window.Children.Add(_parts.Text("Extras", _parts.Styles.Text, left, top, ExtrasWidth, ExtrasTip));
-        top += UiParts.Line + Gap;
+        float left = BillLeft;
+        float top = ColumnTop;
+        window.Children.Add(_parts.Text($"Stove bill: {bill.Length} of {StoveBills.MostLines}", _parts.Styles.Text, left, top, BillWidth));
+        top += UiParts.Line;
 
-        float count = ExtrasWidth - 2 * (StepWidth + Gap);
-        window.Children.Add(_parts.Press("-", _keys.Extras, "-1", left, top, StepWidth, enabled: dish && extras > 0, tooltip: ExtrasTip));
-        window.Children.Add(_parts.Text(dish ? extras.ToString(CultureInfo.InvariantCulture) : "", _parts.Styles.Text, left + StepWidth + Gap, top,
-            count, ExtrasTip));
-        window.Children.Add(_parts.Press("+", _keys.Extras, "+1", left + ExtrasWidth - StepWidth, top, StepWidth,
-            enabled: dish && extras < RecipeBook.MostExtras, tooltip: ExtrasTip));
-        top += UiParts.Line + Gap;
+        for (int i = 0; i < bill.Length; i++)
+        {
+            BillRow(window, kitchen, bill[i], i + 1, left, top, frame);
+            top += UiParts.Line + Gap;
+        }
 
-        string hint = !dish ? "" : extras == 0 ? "Only to order" : "Kept ready";
-        window.Children.Add(_parts.Text(hint, _parts.Styles.Hint, left, top, ExtrasWidth, ExtrasTip));
+        if (bill.Length == 0) window.Children.Add(_parts.Text("Click a dish on the right to add it.", _parts.Styles.Hint, left, top, BillWidth));
+        top = ColumnTop + UiParts.Line + StoveBills.MostLines * (UiParts.Line + Gap);
+        foreach (string help in BillHelp)
+        {
+            window.Children.Add(_parts.Text(UiParts.Fit(frame, help, BillWidth), _parts.Styles.Hint, left, top, BillWidth, help));
+            top += UiParts.Line - 6;
+        }
     }
 
     /// <summary>
-    /// The stove's own recipe, the Serving Menu's dishes, the favourites and the recipes ever ordered, down to the extras box; clicking one loads it.
-    /// A name too long for its button is cut with three dots, the whole name its tooltip.
+    /// One bill line: its number and name (loads it into the grid, picked while the grid shows it), then -, the count to keep ready and +.
     /// </summary>
-    void Recipes(UiNode window, PancakesSystem kitchen, UiFrameContext? frame)
+    void BillRow(UiNode window, PancakesSystem kitchen, BillLine line, int number, float left, float top, UiFrameContext? frame)
     {
-        float left = Width - Margin - ListWidth;
-        float top = GridTop;
-        window.Children.Add(_parts.Text("Recipes", _parts.Styles.Text, left, top, ListWidth));
-        var list = _parts.Scroll("recipes", left, top + UiParts.Line, ListWidth, BottomRow - Gap - top - UiParts.Line);
-        float button = ListWidth - 20;
+        float name = BillWidth - 2 * StepWidth - CountWidth - 3 * Gap;
+        string caption = $"{number}. {GridDesigner.ShownName(kitchen, RecipeGrid.FromKey(line.Key))}";
+        string shown = UiParts.Fit(frame, caption, name - 2 * UiParts.TextInset);
+        bool showing = _grid.Editor.Grid.Key == line.Key;
+        window.Children.Add(_parts.Press(shown, _grid.LoadAction, line.Key, left, top, name, style: showing ? _parts.Styles.Chosen : null,
+            tooltip: caption));
+
+        left += name + Gap;
+        window.Children.Add(_parts.Press("-", _keys.Less, line.Key, left, top, StepWidth, enabled: line.Keep > 0, tooltip: KeepTip));
+        left += StepWidth + Gap;
+        window.Children.Add(_parts.Text(line.Keep.ToString(CultureInfo.InvariantCulture), _parts.Styles.Text, left, top, CountWidth, KeepTip));
+        left += CountWidth + Gap;
+        window.Children.Add(_parts.Press("+", _keys.More, line.Key, left, top, StepWidth, enabled: line.Keep < StoveBills.MostKeep,
+            tooltip: KeepTip));
+    }
+
+    /// <summary>
+    /// The Serving Menu's dishes and the favourites: a click adds one to the bill, or takes it off when it is on it (shown picked). A name too
+    /// long for its button is cut with three dots, the whole name its tooltip.
+    /// </summary>
+    void Dishes(UiNode window, PancakesSystem kitchen, ImmutableArray<BillLine> bill, UiFrameContext? frame)
+    {
+        float left = Width - Margin - DishesWidth;
+        float top = ColumnTop;
+        window.Children.Add(_parts.Text("Menu and favourites", _parts.Styles.Text, left, top, DishesWidth));
+        var list = _parts.Scroll("recipes", left, top + UiParts.Line, DishesWidth, Height - top - UiParts.Line - Margin);
+        float button = DishesWidth - 20;
+        bool full = bill.Length >= StoveBills.MostLines;
         foreach (var recipe in Listed(kitchen.View))
         {
+            bool on = bill.Any(l => l.Key == recipe.Key);
             string shown = UiParts.Fit(frame, recipe.Name, button - 2 * UiParts.TextInset);
-            list.Children.Add(_parts.Press(shown, _grid.LoadAction, recipe.Key, 0, 0, button, UiParts.Line - 4, tooltip: recipe.Name));
+            string tip = recipe.Name + (on ? ". Click to take it off the bill." : full ? ". The bill is full." : ". Click to add it to the bill.");
+            list.Children.Add(_parts.Press(shown, _keys.Toggle, recipe.Key, 0, 0, button, UiParts.Line - 4, on ? _parts.Styles.Chosen : null,
+                on || !full, tip));
         }
 
         if (list.Children.Count == 0)
-            list.Children.Add(_parts.Text("Favourites and ordered dishes show here.", _parts.Styles.Hint, 0, 0, ListWidth - 20));
+            list.Children.Add(_parts.Text("Serving Menu dishes and favourites show here.", _parts.Styles.Hint, 0, 0, button));
         window.Children.Add(list);
     }
 
     /// <summary>
-    /// The right list's recipes: the stove's own first, then the Serving Menu's dishes, then favourites, then by when they were last ordered.
+    /// The right list's dishes: the open stove's bill's, the Serving Menu's and the favourites; the menu's first, then by name.
     /// </summary>
     public IEnumerable<RecipeView> Listed(KitchenView view)
     {
-        string? own = _stove is { } site ? view.Stoves.GetValueOrDefault(site) : null;
+        var bill = _stove is { } site ? view.BillOf(site) : [];
         var menu = view.Menu.Dishes;
         return view.Recipes
-            .Where(r => r.Key == own || menu.Contains(r.Key) || r.Favourite || r.LastOrdered >= 0)
-            .OrderByDescending(r => r.Key == own)
-            .ThenByDescending(r => menu.Contains(r.Key))
+            .Where(r => menu.Contains(r.Key) || r.Favourite || bill.Any(l => l.Key == r.Key))
+            .OrderByDescending(r => menu.Contains(r.Key))
             .ThenByDescending(r => r.Favourite)
-            .ThenByDescending(r => r.LastOrdered)
             .ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase);
     }
 

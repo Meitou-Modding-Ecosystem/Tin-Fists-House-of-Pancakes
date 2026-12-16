@@ -51,8 +51,7 @@ or semicolons. The F10 row "House of Pancakes: sample recipe names (count)" name
 ## Recipe book
 
 The save keeps every recipe seen (cooked, ordered, listed or set on a menu): its name, made the first time and never made again, the player's
-own name, a favourite flag, the tick it was last ordered and its extras (`RecipeBook`, saved by `PancakesSystem`; a book saved before extras
-gives every recipe the default). New ingredients in a later load never
+own name, a favourite flag and the tick it was last ordered (`RecipeBook`, saved by `PancakesSystem`). New ingredients in a later load never
 rename a kept recipe.
 
 ## Records
@@ -111,23 +110,26 @@ An owned Restaurant Stove's panel has a Cooking grid button. Its window (`Kitche
 
 - Left: the Serving Menu's approved ingredients (every ingredient until some are approved). Drag one onto a cell, or pick a cell and click an ingredient to fill it; the pick then moves to the next empty cell.
 - Centre: the 3x3 grid (right click empties a cell), the recipe's name (type a new one, Enter keeps it; empty brings the made one back), its
-  worth, nutrition and service quality, Mark as favourite, Set on stove (an empty grid clears the stove) and Clear grid.
-- Beside the grid's bottom row: Extras, with - and + buttons, for the grid's dish (0 to 20, default 0, kept per recipe in the book): how many of
-  it a cook keeps ready beyond the guests' orders. At 0 it is cooked only to order.
-- Right: the stove's recipe, the Serving Menu's dishes, favourites and recipes ever ordered, down to the Extras box. Clicking one loads it; over
-  a grid in progress it asks first. A name too long for its button is cut with "...", the whole name in its tooltip.
+  worth, nutrition and service quality, Mark as favourite, Add to bill (Remove from bill when the grid's dish is on it) and Clear grid.
+- Stove bill (`Cooking/StoveBills.cs`): up to 10 dishes in the order added, each line its number and name (loads it into the grid; over a grid
+  in progress it asks first) and - and + around how many to keep ready (0 to 20, a new line 0): how many of the dish its cook keeps ready in the
+  base beyond the guests' orders. At 0 the dish is cooked only to order.
+- Right: the Serving Menu's dishes, then favourites (and any other dish on the bill). A click adds the dish to the end of the bill, or takes it off
+  when it is on it (shown picked); a full bill takes no more. A name too long for its button is cut with "...", the whole name in its tooltip.
 
-The stove's recipe is saved per building with the recipe book.
+The window opens with the bill's first dish in the grid. Each stove's bill is saved per building; a save from before bills gives each stove's one
+recipe as its only line, kept ready 0.
 
 ## Cook
 
-The Restaurant Stove offers "Work as: Cook" (task type 5301). A cook cooks to order, else the stove's recipe on repeat (`Cooking/CookPlan.cs`),
+The Restaurant Stove offers "Work as: Cook" (task type 5301). A cook cooks to order, else down the stove's bill (`Cooking/CookPlan.cs`),
 one errand at a time:
 
 1. A dish in hand goes to the base's nearest serving table with room, else back into the stove.
 2. The recipe is the oldest guest order that the base's serving tables and stoves hold fewer dishes of than are ordered and whose ingredients
-   the base holds; with none, the stove's recipe while they hold fewer of it than its orders plus its extras (Cooking grid). Otherwise the cook
-   does nothing.
+   the base holds; with none, the first line of the stove's bill (Cooking grid) they hold fewer of than its orders plus its keep ready count
+   and whose ingredients the base holds, else the first such line it is short of. Otherwise the cook does nothing. The count is for the whole
+   base: two stoves with the same line keep that many between them.
 3. When the stove has no room for the dish or the next ingredient, the cook takes the stove's oldest dish to the base's nearest serving table
    with room. With no serving table with room, the cook does nothing.
 4. Otherwise the cook fetches the first ingredient the stove lacks from the base's nearest store holding it (as many as the recipe still needs)
@@ -138,9 +140,8 @@ one errand at a time:
 The base is the stove's outpost; a stove in no outpost reaches 125 m. Stoves and serving tables are never fetched from.
 
 The stove's panel shows a Cook line under Cooking grid (`Cooks.Status`, worked out on each check): what its cook does (cooking, fetching an
-ingredient, taking a dish to a serving table) or why it does nothing (no cook given the job, no orders and no recipe, the extras ready or set
-to 0, a full stove and no
-serving table with room, short of an ingredient with how many the base's stores hold). "The cook has not started yet" means there is work but the cook is on
+ingredient, taking a dish to a serving table) or why it does nothing (no cook given the job, no orders and an empty bill, enough of every bill
+dish ready or all of them made only to order, a full stove and no serving table with room, short of an ingredient with how many the base's stores hold). "The cook has not started yet" means there is work but the cook is on
 something else.
 
 ## Dishes

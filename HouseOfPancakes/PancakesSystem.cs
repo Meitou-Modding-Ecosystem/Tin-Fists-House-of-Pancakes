@@ -105,14 +105,9 @@ public sealed class PancakesSystem(
 
     /// <summary>
     /// The save format's version: 1 the recipe book and the stoves, 2 adds the Serving Menu, 3 its largest group and the guests, 4 its groups a
-    /// day and the guests' orders and meals, 5 the guests' chairs, 6 the squad meals.
+    /// day and the guests' orders and meals, 5 the guests' chairs, 6 the squad meals, 7 a bill per stove in place of its one recipe.
     /// </summary>
-    const byte Version = 6;
-
-    /// <summary>
-    /// The recipe key each stove (by site id) is set to.
-    /// </summary>
-    readonly Dictionary<string, string> _stoves = new(StringComparer.Ordinal);
+    const byte Version = 7;
 
     /// <summary>
     /// The ingredients of the loaded data.
@@ -128,6 +123,11 @@ public sealed class PancakesSystem(
     /// The save's recipe book.
     /// </summary>
     public RecipeBook Book { get; } = new();
+
+    /// <summary>
+    /// Each stove's bill.
+    /// </summary>
+    public StoveBills Bills { get; } = new();
 
     /// <summary>
     /// The world's seed, which names its recipes (0 until the first tick).
@@ -165,14 +165,9 @@ public sealed class PancakesSystem(
     public Meals SquadMeals => _meals ??= Guests.Meals = new Meals(Guests, NameOf, purpose);
 
     /// <summary>
-    /// The recipe key a stove is set to, or null.
+    /// A stove's bill, in order; empty when it has none.
     /// </summary>
-    public string? StoveRecipe(string site) => _stoves.GetValueOrDefault(site);
-
-    /// <summary>
-    /// How many extras of a recipe stoves' cooks keep ready: its book entry's, else the default.
-    /// </summary>
-    public int Extras(string key) => Book.Find(key)?.Extras ?? RecipeBook.DefaultExtras;
+    public IReadOnlyList<BillLine> Bill(string site) => Bills.Of(site);
 
     /// <inheritdoc />
     public void Inputs(World world, IReadOnlyList<SimCommand> commands)
@@ -303,12 +298,10 @@ public sealed class PancakesSystem(
             case FavouriteRecipeCommand favourite:
                 if (See(favourite.Key) is { } starred) starred.Favourite = favourite.On;
                 return true;
-            case SetExtrasCommand extras:
-                if (See(extras.Key) is { } kept) kept.Extras = Math.Clamp(extras.Extras, 0, RecipeBook.MostExtras);
-                return true;
-            case SetStoveRecipeCommand stove:
-                SetStove(stove.Site, stove.Key);
-                return true;
+            case ToggleBillCommand toggle:
+                return See(toggle.Key) is { } listed && Bills.Toggle(toggle.Site, listed.Key);
+            case BillKeepCommand keep:
+                return Bills.SetKeep(keep.Site, RecipeGrid.FromKey(keep.Key).Key, keep.Keep);
             case ApproveIngredientCommand approve:
                 Menu.Approve(approve.Ingredient, approve.On);
                 return true;
@@ -352,26 +345,12 @@ public sealed class PancakesSystem(
     }
 
     /// <summary>
-    /// Sets a stove's recipe, keeping it in the book; an empty grid clears it.
-    /// </summary>
-    void SetStove(string site, string key)
-    {
-        if (See(key) is null)
-        {
-            _stoves.Remove(site);
-            return;
-        }
-
-        _stoves[site] = RecipeGrid.FromKey(key).Key;
-    }
-
-    /// <summary>
     /// Publishes the view the windows read.
     /// </summary>
     void Publish() => View = new KitchenView(
         Seed,
-        [.. Book.Entries.Select(e => new RecipeView(e.Key, e.Shown, e.Favourite, e.LastOrdered, e.Extras))],
-        _stoves.ToImmutableDictionary(StringComparer.Ordinal))
+        [.. Book.Entries.Select(e => new RecipeView(e.Key, e.Shown, e.Favourite, e.LastOrdered))],
+        Bills.View())
     {
         Menu = Menu.View(),
         Stock = _stock,
@@ -420,13 +399,7 @@ public sealed class PancakesSystem(
         writer.Write(Version);
         Book.Write(writer);
         Menu.Write(writer);
-        writer.Write(_stoves.Count);
-        foreach (var (site, key) in _stoves.OrderBy(s => s.Key, StringComparer.Ordinal))
-        {
-            writer.Write(site);
-            writer.Write(key);
-        }
-
+        Bills.Write(writer);
         Guests.Write(writer);
         SquadMeals.Write(writer);
     }
@@ -441,9 +414,8 @@ public sealed class PancakesSystem(
         Book.Read(reader);
         if (version >= 2) Menu.Read(reader, group: version >= 3, perDay: version >= 4);
 
-        _stoves.Clear();
-        int stoves = reader.ReadInt32();
-        for (int i = 0; i < stoves; i++) _stoves[reader.ReadString()] = reader.ReadString();
+        if (version >= 7) Bills.Read(reader);
+        else Bills.ReadSingle(reader);
 
         if (version >= 3) Guests.Read(reader, Math.Min(version - 2, DiningSave.Version));   // save 3 wrote dining format 1, 4 and 5 the next ones
         if (version >= 6) SquadMeals.Read(reader);
@@ -455,13 +427,9 @@ public sealed class PancakesSystem(
     public void Hash(ref StateHasher hasher)
     {
         hasher.Add(Book.Count);
-        foreach (var entry in Book.Entries)
-        {
-            hasher.Add(entry.Favourite);
-            hasher.Add(entry.Extras);
-        }
+        foreach (var entry in Book.Entries) hasher.Add(entry.Favourite);
 
-        hasher.Add(_stoves.Count);
+        hasher.Add(Bills.Count);
         hasher.Add(CookJobs.Busy);
         hasher.Add(_stewards.OnDuty);
         hasher.Add(ServerJobs.OnDuty);
@@ -474,9 +442,9 @@ public sealed class PancakesSystem(
 }
 
 /// <summary>
-/// What the windows read of the kitchen: the seed that names recipes, the recipe book and the stoves' recipes.
+/// What the windows read of the kitchen: the seed that names recipes, the recipe book and the stoves' bills (by site id).
 /// </summary>
-public sealed record KitchenView(ulong Seed, ImmutableArray<RecipeView> Recipes, ImmutableDictionary<string, string> Stoves)
+public sealed record KitchenView(ulong Seed, ImmutableArray<RecipeView> Recipes, ImmutableDictionary<string, ImmutableArray<BillLine>> Bills)
 {
     /// <summary>
     /// The Serving Menu.
@@ -517,7 +485,12 @@ public sealed record KitchenView(ulong Seed, ImmutableArray<RecipeView> Recipes,
     /// <summary>
     /// The view before the first tick.
     /// </summary>
-    public static KitchenView Empty { get; } = new(0, [], ImmutableDictionary<string, string>.Empty);
+    public static KitchenView Empty { get; } = new(0, [], ImmutableDictionary<string, ImmutableArray<BillLine>>.Empty);
+
+    /// <summary>
+    /// A stove's bill, empty when it has none.
+    /// </summary>
+    public ImmutableArray<BillLine> BillOf(string site) => Bills.GetValueOrDefault(site, []);
 
     /// <summary>
     /// The book's view of a recipe key, or null when it was never seen.
@@ -528,7 +501,7 @@ public sealed record KitchenView(ulong Seed, ImmutableArray<RecipeView> Recipes,
 /// <summary>
 /// A recipe of the book as the windows show it.
 /// </summary>
-public sealed record RecipeView(string Key, string Name, bool Favourite, long LastOrdered, int Extras = RecipeBook.DefaultExtras);
+public sealed record RecipeView(string Key, string Name, bool Favourite, long LastOrdered);
 
 /// <summary>
 /// A dining table's Eat here button: the selected characters sit down there to a meal.
@@ -551,14 +524,15 @@ public sealed record RenameRecipeCommand(string Key, string Name) : SimCommand;
 public sealed record FavouriteRecipeCommand(string Key, bool On) : SimCommand;
 
 /// <summary>
-/// Sets how many extras of a recipe stoves' cooks keep ready (0 to <see cref="RecipeBook.MostExtras"/>), keeping the recipe in the book.
+/// Adds a recipe to the end of a stove's (by site id) bill, keeping it in the book, or takes it off when it is on it. An empty grid's key or a
+/// full bill changes nothing.
 /// </summary>
-public sealed record SetExtrasCommand(string Key, int Extras) : SimCommand;
+public sealed record ToggleBillCommand(string Site, string Key) : SimCommand;
 
 /// <summary>
-/// Sets the recipe a stove (by site id) cooks; an empty grid's key clears it.
+/// Sets how many of a bill line's dish a stove's cook keeps ready (0 to <see cref="StoveBills.MostKeep"/>).
 /// </summary>
-public sealed record SetStoveRecipeCommand(string Site, string Key) : SimCommand;
+public sealed record BillKeepCommand(string Site, string Key, int Keep) : SimCommand;
 
 /// <summary>
 /// Sends a group of a guest kind to the restaurant now (the debug row).
