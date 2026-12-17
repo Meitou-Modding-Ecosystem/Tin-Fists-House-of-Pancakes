@@ -11,7 +11,7 @@ public static class DiningSave
     /// <summary>
     /// The newest format.
     /// </summary>
-    public const int Version = 3;
+    public const int Version = 4;
 
     /// <summary>
     /// Writes the guests.
@@ -26,6 +26,9 @@ public static class DiningSave
 
         writer.Write(dining.Guests.Count);
         foreach (var guest in dining.Guests.OrderBy(g => g.Who.Value)) WriteGuest(writer, guest);
+
+        writer.Write(dining.OutsideDay);
+        writer.Write(dining.ResidentsNext);
     }
 
     /// <summary>
@@ -41,6 +44,10 @@ public static class DiningSave
 
         int guests = reader.ReadInt32();
         for (int i = 0; i < guests; i++) dining.Restore(ReadGuest(reader, version));
+        if (version < 4) return;
+
+        dining.OutsideDay = reader.ReadInt32();
+        dining.ResidentsNext = reader.ReadBoolean();
     }
 
     /// <summary>
