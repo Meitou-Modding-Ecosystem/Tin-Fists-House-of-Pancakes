@@ -326,6 +326,10 @@ stands it has. Fiefdom sends a group every `VisitorHours / (1 + 0.35 × draw)` h
 `Initialize`, so the mod never references Fiefdom; without it nothing is patched, and a Fiefdom without that method only gets a log line.
 Fiefdom's town window still lists only its own shops and inn in the visitors line.
 
+`Guests/FiefdomSeats`. Fiefdom (0.9.8) seats a visiting group on any free seat in a public building of its town (`FiefdomSystem.PublicSeats`,
+goal row 7314 "Sitting in town"), asking only the building's flag, so the restaurant's seats drew them. A Harmony postfix on `PublicSeats`, found
+by name like the draw, drops every seat closed to the public itself (`BuildSite.Public`), and each check stands up anyone Fiefdom sat on one.
+
 ## Animations
 
 `items/animations/houseofpancakes_male.skeleton` / `houseofpancakes_female.skeleton` hold the mod's clips on male_skeleton / female_skeleton

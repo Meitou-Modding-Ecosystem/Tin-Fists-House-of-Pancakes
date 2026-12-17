@@ -1,9 +1,11 @@
 using System.Numerics;
+using HarmonyLib;
 using HouseOfPancakes.Guests;
 using HouseOfPancakes.Records;
 using Meitou.Data;
 using Meitou.Data.Gameplay;
 using Meitou.Data.Fcs;
+using Meitou.Data.Gameplay.Ai;
 using Meitou.Data.World;
 using Meitou.Simulation;
 using Meitou.Simulation.Ai;
@@ -51,6 +53,62 @@ public sealed class ChairTests
         Assert.False(box.Public);
         Assert.False(inside.Public);
         Assert.True(vanilla.Public);
+    }
+
+    [Fact]
+    public void Fiefdoms_visitors_are_offered_only_seats_open_to_the_public()
+    {
+        var rig = new DiningRig();
+        var open = rig.Site("open", Rig.GameStool, Vector3.Zero);
+        var closed = rig.Site("closed", Ids.Stool, new Vector3(10, 0, 0));
+        closed.Public = false;
+        var harmony = new Harmony("house.of.pancakes.tests.fiefdom-seats");
+
+        Assert.Null(FiefdomSeats.Patch(harmony, null));
+        Assert.Contains("leave", FiefdomSeats.Patch(harmony, typeof(Fiefdom.FiefdomSystem)));
+        Assert.Null(FiefdomSeats.Patch(harmony, typeof(Fiefdom.FiefdomSystem)));
+
+        try
+        {
+            var seats = Fiefdom.FiefdomSystem.Seats(rig.World, new PlayerTown { Number = 1 }).Select(s => s.Site.Id).ToList();
+            Assert.Contains(open.Id, seats);
+            Assert.DoesNotContain(closed.Id, seats);
+        }
+        finally
+        {
+            harmony.UnpatchAll(harmony.Id);
+        }
+    }
+
+    [Fact]
+    public void A_Fiefdom_without_the_seat_list_only_gets_a_log_line()
+    {
+        string? line = FiefdomSeats.Patch(new Harmony("house.of.pancakes.tests.fiefdom-no-seats"), typeof(ChairTests));
+
+        Assert.Contains("may still sit", line);
+    }
+
+    [Fact]
+    public void A_visitor_Fiefdom_sat_on_a_restaurant_seat_is_stood_up_and_others_are_left()
+    {
+        var rig = new Rig();
+        var stool = rig.Site("stool", Rig.Front, rig.Stool);
+        var vanilla = rig.Site("vanilla", Rig.Front + new Vector3(-8, 0, 0), Rig.GameStool);
+        Chairs.KeepPrivate(rig.Dining.World);
+        var visitor = rig.Dining.Spawn(stool.Position);
+        var local = rig.Dining.Spawn(vanilla.Position);
+        var guest = rig.Dining.Spawn(stool.Position + new Vector3(0, 0, 30));
+        var production = rig.Production;
+        var world = rig.Dining.World;
+        Assert.Equal(SeatAnswer.Seated, production.SitOn(world, visitor.Slot, stool.Id, FiefdomSeats.SittingInTown, TaskSource.Goal));
+        Assert.Equal(SeatAnswer.Seated, production.SitOn(world, local.Slot, vanilla.Id, FiefdomSeats.SittingInTown, TaskSource.Goal));
+
+        Assert.Equal(1, FiefdomSeats.StandUpAll(world));
+
+        Assert.NotEqual((byte)CharacterTask.Operate, world.Characters.Next[visitor.Slot].Task);
+        Assert.Equal(vanilla.Id, world.Characters.Cold(local.Slot)!.OperateSite);
+        Assert.Equal(SeatAnswer.Seated, production.SitOn(world, guest.Slot, stool.Id, Guests.Dining.Row, TaskSource.Goal));
+        Assert.Equal(0, FiefdomSeats.StandUpAll(world));
     }
 
     [Fact]

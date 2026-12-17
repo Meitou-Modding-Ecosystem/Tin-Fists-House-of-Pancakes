@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.17.1",
+    "lines": [
+      "Fiefdom's visitors no longer sit on the restaurant's seats, and any already sitting there get up."
+    ]
+  },
+  {
     "version": "0.17.0",
     "lines": [
       "A table shows what its bill is worth from the first order until the guests pay.",
