@@ -34,9 +34,14 @@ public sealed class PancakesSystem(
     Cooks? _cooks;
 
     /// <summary>
-    /// The Seat Guests job.
+    /// The Seat Guests job, made on first use (it asks the guests whether a group waits).
     /// </summary>
-    readonly Stewards _stewards = new();
+    Stewards? _stewards;
+
+    /// <summary>
+    /// The steward's post goal.
+    /// </summary>
+    readonly StewardPosts _posts = new();
 
     /// <summary>
     /// The guests, made on first use (they are seated by the stewards).
@@ -147,12 +152,12 @@ public sealed class PancakesSystem(
     /// <summary>
     /// The Seat Guests job.
     /// </summary>
-    public Stewards StewardJobs => _stewards;
+    public Stewards StewardJobs => _stewards ??= new Stewards(() => Guests);
 
     /// <summary>
     /// The guests.
     /// </summary>
-    public Dining Guests => _dining ??= new Dining(data, purpose, _stewards, new DiningKitchen(Catalogue, NameOf, Ordered), decorations);
+    public Dining Guests => _dining ??= new Dining(data, purpose, StewardJobs, new DiningKitchen(Catalogue, NameOf, Ordered), decorations);
 
     /// <summary>
     /// The Serve Tables job.
@@ -189,10 +194,11 @@ public sealed class PancakesSystem(
     public void Register(ChooserRegistry chooser)
     {
         chooser.Jobs(Cooks.Type, CookJobs);
-        chooser.Jobs(Stewards.Type, _stewards);
+        chooser.Jobs(Stewards.Type, StewardJobs);
         chooser.Jobs(Servers.Type, ServerJobs);
         chooser.Goal(Dining.Row, Guests);
         chooser.Goal(Meals.Row, SquadMeals);
+        chooser.Goal(StewardPosts.Row, _posts);
     }
 
     /// <inheritdoc />
@@ -203,7 +209,8 @@ public sealed class PancakesSystem(
         _lamps.Step(world);
         CookJobs.Step(world);
         _bars.Show(world, CookJobs.Bars(world));
-        _stewards.Step(world);
+        StewardJobs.Step(world);
+        _posts.Step(world);
         SendQueued(world);
         Chairs.KeepPrivate(world);
         Guests.Step(world, Menu, PancakesSettings.Current);
@@ -431,7 +438,8 @@ public sealed class PancakesSystem(
 
         hasher.Add(Bills.Count);
         hasher.Add(CookJobs.Busy);
-        hasher.Add(_stewards.OnDuty);
+        hasher.Add(StewardJobs.OnDuty);
+        hasher.Add(_posts.Count);
         hasher.Add(ServerJobs.OnDuty);
         Menu.Hash(ref hasher);
         Guests.Hash(ref hasher);

@@ -12,10 +12,12 @@ using Meitou.Simulation.Production;
 namespace HouseOfPancakes.Guests;
 
 /// <summary>
-/// The Seat Guests job (docs/house-of-pancakes.md "Steward"): offered on the Welcome stand, a permanent job. The steward stands at its post
-/// beside the stand's painted front, facing out; when a group is seated it walks them to their table and comes back.
+/// The Seat Guests job (docs/house-of-pancakes.md "Steward"): offered on the Welcome stand, a permanent job. It runs while a group waits that a
+/// table fits or a group is being walked to its table (<paramref name="dining"/>; none: never). The steward stands at its post beside the stand's
+/// painted front, facing out; when a group is seated it walks them to their table and comes back. With nothing to do it gives way to its other
+/// jobs; with none left, <see cref="StewardPosts"/> stands it at its post.
 /// </summary>
-public sealed class Stewards : IJobSource
+public sealed class Stewards(Func<Dining?>? dining = null) : IJobSource
 {
     /// <summary>
     /// The job's task type (README "Numbers").
@@ -73,9 +75,13 @@ public sealed class Stewards : IJobSource
     /// <inheritdoc />
     public DecisionCheck CanRun(World world, int slot, int k)
     {
-        if (StandOf(world, slot, k) is null) return DecisionCheck.No(null);
+        if (StandOf(world, slot, k) is not { } stand) return DecisionCheck.No(null);
 
-        return _duty.TryGetValue(world.Characters.IdOf(slot), out var duty) && duty.Job == k ? DecisionCheck.Runs : DecisionCheck.Run;
+        var duty = DutyOf(world, slot, k);
+        if (duty?.Escort is not null) return DecisionCheck.Runs;
+        if (!Seatable(world, stand)) return DecisionCheck.No("no guests waiting to be seated");
+
+        return duty is null ? DecisionCheck.Run : DecisionCheck.Runs;
     }
 
     /// <inheritdoc />
@@ -192,6 +198,17 @@ public sealed class Stewards : IJobSource
     #endregion
 
     #region Reading
+
+    /// <summary>
+    /// The steward's duty at job <paramref name="k"/> while it still runs the job's row; null otherwise.
+    /// </summary>
+    Duty? DutyOf(World world, int slot, int k) =>
+        _duty.TryGetValue(world.Characters.IdOf(slot), out var duty) && duty.Job == k && OnRow(world, slot) ? duty : null;
+
+    /// <summary>
+    /// Whether a group waits at the stand and a table fits it.
+    /// </summary>
+    bool Seatable(World world, BuildSite stand) => dining?.Invoke()?.Seatable(world, stand) == true;
 
     /// <summary>
     /// The Welcome stand of the steward's job <paramref name="k"/>, built and standing; null for another job.

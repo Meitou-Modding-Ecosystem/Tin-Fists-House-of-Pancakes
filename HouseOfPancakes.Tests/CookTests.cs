@@ -259,6 +259,28 @@ public sealed class CookTests
     }
 
     [Fact]
+    public void A_cook_whose_orders_all_have_a_dish_ready_says_it_waits_for_a_server()
+    {
+        var rig = new Rig(extras: StoveBills.NewKeep);
+        rig.Ordered(rig.Grid);
+        rig.Dish(rig.Stove, 1);
+
+        Assert.Null(rig.Plan());
+        Assert.Equal("Every order has its dish ready. Waiting for a server to take it", rig.Why());
+    }
+
+    [Fact]
+    public void An_order_the_base_cannot_make_names_what_it_is_short_of_even_off_the_bill()
+    {
+        var rig = new Rig(recipe: false);
+        rig.Ordered(rig.Grid);
+        rig.Stock(rig.Store, rig.Bread, 1);
+
+        Assert.Null(rig.Plan());
+        Assert.StartsWith("Short of Raw Meat for ", rig.Why(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Nothing_to_do_without_a_recipe_on_the_stove()
     {
         var rig = new Rig(recipe: false);

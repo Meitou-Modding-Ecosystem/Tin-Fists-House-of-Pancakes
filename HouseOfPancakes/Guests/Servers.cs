@@ -46,7 +46,7 @@ public enum ServerWork : byte
 /// The Serve Tables job (docs/house-of-pancakes.md "Server"): offered on the dining tables, a permanent job serving every table within 100 m of the
 /// table it was given at. A free server, in this order: brings a dish it carries to the guest who ordered it, brings a group that has eaten its
 /// bill, takes a seated group's orders and calls them at the stove, fetches an ordered dish from the base's serving tables or stoves, else stands
-/// at its table.
+/// at its table. The job runs only while there is such work, or it keeps its post when it has no other job (<see cref="Posts"/>).
 /// </summary>
 public sealed class Servers(Func<Dining> dining) : IJobSource
 {
@@ -117,9 +117,13 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
     /// <inheritdoc />
     public DecisionCheck CanRun(World world, int slot, int k)
     {
-        if (TableOf(world, slot, k) is null) return DecisionCheck.No(null);
+        if (TableOf(world, slot, k) is not { } table) return DecisionCheck.No(null);
 
-        return _duty.TryGetValue(world.Characters.IdOf(slot), out var duty) && duty.Job == k ? DecisionCheck.Runs : DecisionCheck.Run;
+        var duty = DutyOf(world, slot, k);
+        if (duty?.Errand is not null) return DecisionCheck.Runs;
+        if (Next(world, slot, table) is null && !Posts.Keeps(world, slot, Type)) return DecisionCheck.No("no table needs serving");
+
+        return duty is null ? DecisionCheck.Run : DecisionCheck.Runs;
     }
 
     /// <inheritdoc />
@@ -349,6 +353,12 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
     #endregion
 
     #region Reading
+
+    /// <summary>
+    /// The server's duty at job <paramref name="k"/> while it still runs the job's row; null otherwise.
+    /// </summary>
+    Duty? DutyOf(World world, int slot, int k) =>
+        _duty.TryGetValue(world.Characters.IdOf(slot), out var duty) && duty.Job == k && OnRow(world, slot) ? duty : null;
 
     /// <summary>
     /// The dining table of the server's job <paramref name="k"/>, built and standing; null for another job.

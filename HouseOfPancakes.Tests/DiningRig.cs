@@ -22,7 +22,7 @@ namespace HouseOfPancakes.Tests;
 sealed class DiningRig
 {
     public readonly World World;
-    public readonly Stewards Stewards = new();
+    public readonly Stewards Stewards;
     public readonly Dining Dining;
     public readonly Servers Servers;
     public readonly BuildSite Stand;
@@ -39,6 +39,7 @@ sealed class DiningRig
         World = new World(new WorldSettings(), new OpenGroundWalkability((_, _) => 0), systems) { GameHours = 10 };
         World.Player.Faction = 0;
         var kitchen = new DiningKitchen(Kitchen.Catalogue, key => "Dish " + key, Ordered.Add);
+        Stewards = new Stewards(() => Dining);
         Dining = new Dining(null, default, Stewards, kitchen, decorations);
         Servers = new Servers(() => Dining);
         Stand = Site("stand", Ids.WelcomeStand, Vector3.Zero);
@@ -149,6 +150,16 @@ sealed class DiningRig
     /// The servers' step.
     /// </summary>
     public void StepServers() => Servers.Step(World, Menu, new PancakesSettings());
+
+    /// <summary>
+    /// A person standing at a point with permanent jobs, in list order, running none; its slot.
+    /// </summary>
+    public int Staff(Vector3 at, params PermaJob[] jobs)
+    {
+        var who = Spawn(at);
+        World.Characters.Cold(who.Slot)!.Jobs.AddRange(jobs);
+        return who.Slot;
+    }
 
     /// <summary>
     /// A person standing at a point, given a permanent job at a site and running its row; its slot.

@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.15.2",
+    "lines": [
+      "Seat Guests and Serve Tables now give way when they have nothing to do, so one person can do both in the job list's order.",
+      "A steward with nothing else to do stands at the Welcome stand.",
+      "The stove's Cook line says when every order already has its dish waiting for a server, and names what the base is short of for an order off the stove's bill."
+    ]
+  },
+  {
     "version": "0.15.1",
     "lines": [
       "Serving tables are another 20% bigger."

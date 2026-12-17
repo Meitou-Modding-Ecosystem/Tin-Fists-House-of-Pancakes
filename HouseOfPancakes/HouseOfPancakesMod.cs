@@ -65,6 +65,7 @@ public sealed class HouseOfPancakesMod : IMod, IModDataPhase
         if (FiefdomDraw.Patch(context.Harmony) is { } drawn) context.Log(drawn);
         context.AddGoalType(Dining.Row, "House of Pancakes: dining at the restaurant");
         context.AddGoalType(Meals.Row, "House of Pancakes: a squad meal at the restaurant");
+        context.AddGoalType(StewardPosts.Row, "House of Pancakes: keeping the restaurant's post");
         context.AddUi(new StoveWindow(() => _latest, context.Enqueue, () => context.Tick));
         context.AddUi(new WelcomeWindow(() => _latest, context.Enqueue, () => context.Tick));
         context.AddUi(new DishTooltip(() => _latest));
