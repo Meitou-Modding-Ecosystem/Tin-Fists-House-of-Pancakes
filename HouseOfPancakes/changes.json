@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.15.1",
+    "lines": [
+      "Serving tables are another 20% bigger."
+    ]
+  },
+  {
     "version": "0.15.0",
     "lines": [
       "Each stove has a bill of up to 10 dishes. Click a menu dish or favourite to add or remove it, and set how many of each to keep ready.",
