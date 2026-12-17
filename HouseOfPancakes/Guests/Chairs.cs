@@ -55,15 +55,15 @@ public static class Chairs
         && production.Data(site.Record) is { Function: TownBuildings.ChairFunction };
 
     /// <summary>
-    /// Closes every restaurant seat standing on its own to the public, as a seat is built or a save loads, so the game's idle sitters (sitting
-    /// around, 275) never take one: they sit only on pieces open to the public (engine <c>OutpostSeats</c>), while a guest's or diner's sit
-    /// order does not ask. A seat inside a house goes by the house's flag instead, so it is left alone.
+    /// Closes every restaurant seat to the public, as a seat is built or a save loads, so the game's idle sitters (sitting around, 275) never take
+    /// one: they sit only on pieces open to the public (engine <c>OutpostSeats</c>), while a guest's or diner's sit order does not ask. A seat
+    /// inside an open house is left out by Meitou from MeitouClientSandbox PR 275 on; an older one goes by the house's flag there.
     /// </summary>
     public static void KeepPrivate(World world)
     {
         foreach (var site in world.Buildings.All)
         {
-            if (site.Public && site.Parent is null && DiningRecords.SeatIds.Contains(site.Record)) site.Public = false;
+            if (site.Public && DiningRecords.SeatIds.Contains(site.Record)) site.Public = false;
         }
     }
 
