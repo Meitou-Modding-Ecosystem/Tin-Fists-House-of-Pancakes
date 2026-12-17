@@ -36,17 +36,20 @@ public sealed class ChairTests
     }
 
     [Fact]
-    public void Restaurant_seats_standing_on_their_own_are_closed_to_idle_sitters_and_the_games_are_not()
+    public void Restaurant_seats_are_closed_to_idle_sitters_inside_a_house_too_and_the_games_are_not()
     {
         var rig = new Rig();
         var stool = rig.Site("stool", Rig.Front, rig.Stool);
         var box = rig.Site("box", Rig.Front + new Vector3(8, 0, 0), Ids.SittingBox);
         var vanilla = rig.Site("vanilla", Rig.Front + new Vector3(-8, 0, 0), Rig.GameStool);
+        var inside = rig.Site("inside", Rig.Front + new Vector3(0, 0, 8), rig.Stool);
+        inside.Parent = "house";
 
         Chairs.KeepPrivate(rig.Dining.World);
 
         Assert.False(stool.Public);
         Assert.False(box.Public);
+        Assert.False(inside.Public);
         Assert.True(vanilla.Public);
     }
 

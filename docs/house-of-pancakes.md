@@ -202,9 +202,9 @@ player. Until the reputation milestone every kind may come.
 - Seated guests sit on the restaurant's seats round their table, one each in place order, through the engine's own sitting
   (`ProductionSystem.SitOn`: they walk there, sit facing the table and play the chair's clip). A table's chairs (`Guests/Chairs.cs`) are the
   player's finished Restaurant Stools, Sitting Boxes and Benches within 15 units of its edge (25 from its centre where there is no measure)
-  whose nearest table is this one; the game's own seats are left to idle sitters. Each restaurant seat standing on its own is closed to the
-  public (`Chairs.KeepPrivate`), so the game's sitting around (275) never takes it; a guest's sit order does not ask. One inside a house goes
-  by the house's flag. A chair another guest holds, or one the game would not seat it on (taken, shut off), is skipped. A guest with no chair
+  whose nearest table is this one; the game's own seats are left to idle sitters. Each restaurant seat is closed to the public
+  (`Chairs.KeepPrivate`), so the game's sitting around (275) never takes it; a guest's sit order does not ask. Inside an open house this holds
+  from MeitouClientSandbox PR 275 on (once upstream releases it); an older Meitou goes by the house's flag there. A chair another guest holds, or one the game would not seat it on (taken, shut off), is skipped. A guest with no chair
   sits on the floor at a seat of the table, those more than 6 units from the group's chairs first. One whose chair is lost on the way
   (someone sat there first, it was torn down), or that is sent to it 3 times without sitting, sits on
   the floor instead. The chair is saved; after a load the guest is seated on it again.

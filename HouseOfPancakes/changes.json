@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.15.3",
+    "lines": [
+      "Restaurant seats inside a building are kept for guests too, once your Meitou has the matching engine fix."
+    ]
+  },
+  {
     "version": "0.15.2",
     "lines": [
       "Seat Guests and Serve Tables now give way when they have nothing to do, so one person can do both in the job list's order.",
