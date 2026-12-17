@@ -106,30 +106,36 @@ public sealed class CookPlan(PancakesSystem kitchen)
 
     /// <summary>
     /// What the cook makes: the oldest order not yet covered by dishes in the base whose ingredients the base holds, else the first line of the
-    /// stove's bill the base holds fewer of than its orders and its keep-ready count and can make, else the first such line it can't make (so the
-    /// Cook line names what it is short of). Null when nothing is wanted.
+    /// stove's bill the base holds fewer of than its orders and its keep-ready count and can make, else the first such order or line it can't
+    /// make (so the Cook line names what it is short of). Null when nothing is wanted.
     /// </summary>
     RecipeGrid? Recipe(World world, BuildSite stove, Inventory larder, Inventory? carried)
     {
         var orders = kitchen.Guests.Wanted().ToList();
-        foreach (var (key, ordered) in orders)
-        {
-            var wanted = RecipeGrid.FromKey(key);
-            if (Base.DishCount(world, stove, key) < ordered && InBase(world, stove, wanted, larder, carried)) return wanted;
-        }
+        var uncovered = Uncovered(world, stove, orders);
+        if (uncovered.FirstOrDefault(grid => InBase(world, stove, grid, larder, carried)) is { } order) return order;
 
         var lacking = kitchen.Bill(stove.Id)
             .Where(line => Base.DishCount(world, stove, line.Key) < orders.Where(o => o.Key == line.Key).Sum(o => o.Count) + line.Keep)
             .Select(line => RecipeGrid.FromKey(line.Key))
             .ToList();
-        return lacking.FirstOrDefault(grid => InBase(world, stove, grid, larder, carried)) ?? lacking.FirstOrDefault();
+        return lacking.FirstOrDefault(grid => InBase(world, stove, grid, larder, carried)) ?? uncovered.FirstOrDefault() ?? lacking.FirstOrDefault();
     }
 
     /// <summary>
-    /// Why a cook with nothing to make does nothing: an empty bill, or every line's dishes ready (or made only to order).
+    /// The ordered recipes, oldest order first, that the base's serving tables and stoves hold fewer dishes of than are ordered.
+    /// </summary>
+    static List<RecipeGrid> Uncovered(World world, BuildSite stove, IEnumerable<(string Key, int Count)> orders) =>
+        [.. orders.Where(o => Base.DishCount(world, stove, o.Key) < o.Count).Select(o => RecipeGrid.FromKey(o.Key))];
+
+    /// <summary>
+    /// Why a cook with nothing to make does nothing: every order's dish waiting for a server, an empty bill, or every line's dishes ready (or
+    /// made only to order).
     /// </summary>
     string Idle(BuildSite stove)
     {
+        if (kitchen.Guests.Wanted().Any()) return "Every order has its dish ready. Waiting for a server to take it";
+
         var bill = kitchen.Bill(stove.Id);
         if (bill.Count == 0) return "No orders and nothing on the stove's bill";
         if (bill.All(line => line.Keep == 0)) return "Waiting for orders. The bill's dishes are made only to order";

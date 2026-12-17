@@ -370,10 +370,7 @@ public sealed class Dining(
     {
         var steward = stewards.Free(world, stand);
         if (steward.IsNone) return;
-
-        var taken = _parties.Values.Select(p => p.Table).OfType<string>().Concat(Meals?.Tables ?? []).ToHashSet(StringComparer.Ordinal);
-        int size = Members(party).Count(g => g.Phase != GuestPhase.Done);
-        if (Seating.FreeTable(world, stand, size, taken) is not { } table) return;
+        if (TableFor(world, party, stand, Taken()) is not { } table) return;
 
         party.Table = table.Id;
         party.SeatedAt = world.GameHours;
@@ -383,6 +380,33 @@ public sealed class Dining(
         foreach (var guest in seated) ToSeat(world, guest);
         stewards.Escort(world, steward, Base.FrontOf(table));
     }
+
+    /// <summary>
+    /// Whether a group waits at the stand to be seated and a table fits it: work for the stand's steward.
+    /// </summary>
+    public bool Seatable(World world, BuildSite stand)
+    {
+        var taken = Taken();
+        return _parties.Values.Any(p => p.Stand == stand.Id && Waiting(p) && TableFor(world, p, stand, taken) is not null);
+    }
+
+    /// <summary>
+    /// Whether a group has reached the stand and waits there for a table.
+    /// </summary>
+    bool Waiting(Party party) =>
+        party.Table is null && !double.IsNaN(party.ArrivedAt) && Members(party).Any(g => g.Phase == GuestPhase.Arriving);
+
+    /// <summary>
+    /// The tables groups or the player's meals hold.
+    /// </summary>
+    HashSet<string> Taken() =>
+        _parties.Values.Select(p => p.Table).OfType<string>().Concat(Meals?.Tables ?? []).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// A free table of the stand's that fits the group's guests still there; null when none does.
+    /// </summary>
+    BuildSite? TableFor(World world, Party party, BuildSite stand, IReadOnlySet<string> taken) =>
+        Seating.FreeTable(world, stand, Members(party).Count(g => g.Phase != GuestPhase.Done), taken);
 
     /// <summary>
     /// Gives each guest in place order a free chair of the table (<see cref="Chairs"/>): one no other guest holds and the game would seat it on.
@@ -908,7 +932,7 @@ public sealed class Dining(
     ImmutableArray<DiningRow> StandRows(World world, BuildSite stand)
     {
         int waiting = _parties.Values
-            .Where(p => p.Stand == stand.Id && p.Table is null && !double.IsNaN(p.ArrivedAt))
+            .Where(p => p.Stand == stand.Id && Waiting(p))
             .Sum(p => Members(p).Count(g => g.Phase == GuestPhase.Arriving));
         var waitRow = new DiningRow("Waiting to be seated", $"{waiting}", "Guests at the stand. Someone on the Seat Guests job seats them.");
         if (world.GameHours < PausedUntil)

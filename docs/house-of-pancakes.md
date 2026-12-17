@@ -128,7 +128,7 @@ one errand at a time:
 1. A dish in hand goes to the base's nearest serving table with room, else back into the stove.
 2. The recipe is the oldest guest order that the base's serving tables and stoves hold fewer dishes of than are ordered and whose ingredients
    the base holds; with none, the first line of the stove's bill (Cooking grid) they hold fewer of than its orders plus its keep ready count
-   and whose ingredients the base holds, else the first such line it is short of. Otherwise the cook does nothing. The count is for the whole
+   and whose ingredients the base holds, else the first such order, then line, it is short of. Otherwise the cook does nothing. The count is for the whole
    base: two stoves with the same line keep that many between them.
 3. When the stove has no room for the dish or the next ingredient, the cook takes the stove's oldest dish to the base's nearest serving table
    with room. With no serving table with room, the cook does nothing.
@@ -140,7 +140,8 @@ one errand at a time:
 The base is the stove's outpost; a stove in no outpost reaches 125 m. Stoves and serving tables are never fetched from.
 
 The stove's panel shows a Cook line under Cooking grid (`Cooks.Status`, worked out on each check): what its cook does (cooking, fetching an
-ingredient, taking a dish to a serving table) or why it does nothing (no cook given the job, no orders and an empty bill, enough of every bill
+ingredient, taking a dish to a serving table) or why it does nothing (no cook given the job, every order's dish ready and waiting for a server,
+no orders and an empty bill, enough of every bill
 dish ready or all of them made only to order, a full stove and no serving table with room, short of an ingredient with how many the base's stores hold). "The cook has not started yet" means there is work but the cook is on
 something else.
 
@@ -219,6 +220,10 @@ The Welcome Stand offers "Work as: Seat Guests" (task type 5302, `Guests/Steward
 the stand's painted front, facing out (above). When a group waits and a table fits it, a steward standing at its post seats it: the steward walks to the table and back,
 and the guests walk to their seats. Without a steward on duty a group waits until it leaves.
 
+The job runs only while a group waits that a table fits, or while the steward walks a group to its table (`Guests/Posts.cs`). With nothing to
+do, a steward whose job list holds only Seat Guests keeps its post; one with other jobs gets on with them and comes back when a group waits. So
+one person can seat guests and serve tables, in the job list's order.
+
 ## Server
 
 Every dining table offers "Work as: Serve Tables" (task type 5304, `Guests/Servers.cs`), a permanent job serving every table within 100 m of the
@@ -231,7 +236,8 @@ one it was given at. A free server picks, in this order, an errand no other serv
 4. An ordered dish waiting on the base's serving tables or stoves, fetched into its hands (the oldest order first): serving tables before
    stoves, the oldest dish first.
 
-With nothing to do it stands in front of its table.
+The job runs only while there is such an errand. With nothing to do, a server whose job list holds only Serve Tables stands in front of its
+table; one with other jobs gets on with them and comes back when a table needs it.
 
 ## Service
 

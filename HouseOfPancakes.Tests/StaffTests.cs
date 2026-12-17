@@ -1,0 +1,86 @@
+using System.Numerics;
+using HouseOfPancakes.Cooking;
+using HouseOfPancakes.Guests;
+using HouseOfPancakes.Records;
+using Meitou.Simulation.Ai;
+using Meitou.Simulation.Movement;
+using Meitou.Simulation.Production;
+
+namespace HouseOfPancakes.Tests;
+
+/// <summary>
+/// Stewards and servers on one character (docs/house-of-pancakes.md "Steward", "Server"): each job runs only while it has work, so the chooser
+/// walks on down the job list to the other; one with only its own job keeps its post.
+/// </summary>
+public sealed class StaffTests
+{
+    [Fact]
+    public void A_steward_with_no_other_job_keeps_its_post_with_nobody_waiting()
+    {
+        var rig = new DiningRig();
+        int steward = rig.Staff(Vector3.Zero, new PermaJob(Stewards.Type, rig.Stand.Id));
+
+        Assert.True(rig.Stewards.CanRun(rig.World, steward, 0).Can);
+    }
+
+    [Fact]
+    public void A_steward_with_other_jobs_gives_way_until_a_group_waits_that_a_table_fits()
+    {
+        var rig = new DiningRig();
+        var table = rig.Site("two", Ids.Table2, new Vector3(100, 0, 0));
+        int staff = rig.Staff(Vector3.Zero, new PermaJob(Servers.Type, table.Id), new PermaJob(Stewards.Type, rig.Stand.Id));
+
+        Assert.False(rig.Stewards.CanRun(rig.World, staff, 1).Can);
+
+        rig.Party(4, atStand: true);
+        rig.Step();
+        Assert.False(rig.Stewards.CanRun(rig.World, staff, 1).Can);
+
+        rig.Party(2, atStand: true);
+        rig.Step();
+        Assert.True(rig.Stewards.CanRun(rig.World, staff, 1).Can);
+    }
+
+    [Fact]
+    public void A_server_with_other_jobs_gives_way_until_a_table_needs_serving()
+    {
+        var rig = new DiningRig();
+        var table = rig.Site("two", Ids.Table2, new Vector3(100, 0, 0));
+        int staff = rig.Staff(Base.FrontOf(table), new PermaJob(Servers.Type, table.Id), new PermaJob(Stewards.Type, rig.Stand.Id));
+
+        Assert.False(rig.Servers.CanRun(rig.World, staff, 0).Can);
+
+        rig.Seated(2, table);
+        Assert.True(rig.Servers.CanRun(rig.World, staff, 0).Can);
+    }
+
+    [Fact]
+    public void A_server_with_no_other_job_keeps_to_its_table_with_nothing_to_do()
+    {
+        var rig = new DiningRig();
+        var table = rig.Site("two", Ids.Table2, new Vector3(100, 0, 0));
+        int server = rig.Staff(Base.FrontOf(table), new PermaJob(Servers.Type, table.Id));
+
+        Assert.True(rig.Servers.CanRun(rig.World, server, 0).Can);
+    }
+
+    [Fact]
+    public void One_person_on_both_jobs_seats_a_waiting_group_when_no_table_needs_serving()
+    {
+        var rig = new DiningRig();
+        var table = rig.Site("two", Ids.Table2, new Vector3(100, 0, 0));
+        int staff = rig.Staff(Stewards.Post(rig.Stand), new PermaJob(Servers.Type, table.Id), new PermaJob(Stewards.Type, rig.Stand.Id));
+        var party = rig.Party(2, atStand: true);
+        rig.Step();
+
+        Assert.False(rig.Servers.CanRun(rig.World, staff, 0).Can);
+        Assert.True(rig.Stewards.CanRun(rig.World, staff, 1).Can);
+
+        rig.Stewards.Start(rig.World, staff, 1);
+        rig.World.Characters.Next[staff].Task = (byte)CharacterTask.Idle;
+        rig.Step();
+
+        Assert.Equal(table.Id, party.Table);
+        Assert.Equal(DecisionCheck.Runs, rig.Stewards.CanRun(rig.World, staff, 1));
+    }
+}
