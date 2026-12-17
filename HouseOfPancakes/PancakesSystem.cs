@@ -115,9 +115,9 @@ public sealed class PancakesSystem(
 
     /// <summary>
     /// The save format's version: 1 the recipe book and the stoves, 2 adds the Serving Menu, 3 its largest group and the guests, 4 its groups a
-    /// day and the guests' orders and meals, 5 the guests' chairs, 6 the squad meals, 7 a bill per stove in place of its one recipe.
+    /// day and the guests' orders and meals, 5 the guests' chairs, 6 the squad meals, 7 a bill per stove in place of its one recipe, 8 the residents' turn.
     /// </summary>
-    const byte Version = 7;
+    const byte Version = 8;
 
     /// <summary>
     /// The ingredients of the loaded data.
@@ -432,11 +432,16 @@ public sealed class PancakesSystem(
         if (version >= 7) Bills.Read(reader);
         else Bills.ReadSingle(reader);
 
-        if (version >= 3) Guests.Read(reader, Math.Min(version - 2, DiningSave.Version));   // save 3 wrote dining format 1, 4 and 5 the next ones
+        if (version >= 3) Guests.Read(reader, DiningFormat(version));
         if (version >= 6) SquadMeals.Read(reader);
 
         Publish();
     }
+
+    /// <summary>
+    /// The dining format a save version wrote: save 3 wrote format 1, 4 format 2, 5 to 7 format 3, 8 format 4.
+    /// </summary>
+    static int DiningFormat(byte version) => version >= 8 ? 4 : Math.Min(version - 2, 3);
 
     /// <inheritdoc />
     public void Hash(ref StateHasher hasher)

@@ -330,6 +330,14 @@ Fiefdom's town window still lists only its own shops and inn in the visitors lin
 goal row 7314 "Sitting in town"), asking only the building's flag, so the restaurant's seats drew them. A Harmony postfix on `PublicSeats`, found
 by name like the draw, drops every seat closed to the public itself (`BuildSite.Public`), and each check stands up anyone Fiefdom sat on one.
 
+`Guests/Residents`. Fiefdom's residents dine in place of outside groups, never on top of them. A resident is a player character whose squad
+Fiefdom tags `home:` with its own purse (the player's own squads never come). Once an outside group has set out that game day, every other
+group due goes to residents while any are free: off work (no job), up, within 3000 units of the stand, not already a guest or at a squad
+meal, and with the dearest menu dish's full worth in the household's purse. The group's size is rolled as for an outside group and filled from
+the largest household first. Residents become guests at once and walk to the stand from where they are; seating, orders and bills are a
+guest's. Each pays its full bill, tip included, from the household's purse, as much as it holds. When no resident is free the outside group
+comes instead. The day of the last outside group and whose turn is next are saved.
+
 ## Animations
 
 `items/animations/houseofpancakes_male.skeleton` / `houseofpancakes_female.skeleton` hold the mod's clips on male_skeleton / female_skeleton
