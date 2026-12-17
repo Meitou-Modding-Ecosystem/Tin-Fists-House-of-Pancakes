@@ -281,7 +281,10 @@ works the plates out at each check (every 30 ticks) and the mod's frame draws ea
 
 ## Bills
 
-A guest pays its dish's worth x (1 + (the recipe's service quality + the service's) / 100), never below 0 (`Guests/Bills.cs`). The service's:
+A guest pays its dish's worth x (1 + (the recipe's service quality + the service's) / 100), never below 0 (`Guests/Bills.cs`). From a group's
+first order until it pays, a label over its table (`Guests/BillLabels.cs`, 1.5 m over the table's centre, in the game's floater font and
+price yellow) shows "Bill c.N": the orders' full worth (100%, before the recipes' quality and the service). When the group pays, the sum floats
+up from the same point as the game's price floater over a shop's buyer (`Floater.Price`). The service's:
 
 | What | Percent |
 | --- | --- |

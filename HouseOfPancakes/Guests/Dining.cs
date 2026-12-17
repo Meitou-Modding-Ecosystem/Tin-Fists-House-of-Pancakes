@@ -698,13 +698,32 @@ public sealed class Dining(
     }
 
     /// <summary>
-    /// A server brings a group the bill: every guest who ate pays and the group leaves happy.
+    /// The tables whose group has ordered and not yet paid, each with what the orders are worth at full worth (100%: before the recipes' quality
+    /// and the service, <see cref="Bills"/>); none without a kitchen.
+    /// </summary>
+    public IEnumerable<(BuildSite Table, long Worth)> OpenBills(World world)
+    {
+        if (kitchen is null) yield break;
+
+        foreach (var party in _parties.Values.OrderBy(p => p.Tag, StringComparer.Ordinal))
+        {
+            var orders = Members(party).Where(g => g.Order is not null && AtTable(g.Phase)).ToList();
+            if (orders.Count == 0 || TableOf(world, party) is not { } table) continue;
+
+            yield return (table, orders.Sum(g => (long)DishValue.Worth(RecipeGrid.FromKey(g.Order!), kitchen.Catalogue)));
+        }
+    }
+
+    /// <summary>
+    /// A server brings a group the bill: every guest who ate pays and the group leaves happy, the sum floating up over the table as a shop's sale
+    /// does.
     /// </summary>
     public void Settle(World world, Party party)
     {
         if (TableOf(world, party) is not { } table) return;
 
         long paid = Charge(world, party, table);
+        world.Floaters?.Enqueue(Floater.Price(CharacterId.None, table.Position, paid));
         if (Members(party).FirstOrDefault(g => g.Phase == GuestPhase.Done) is { } speaker) Say(world, speaker, GuestLines.Paying);
         world.Post($"{KindName(party)} paid {paid} cats.");
     }
