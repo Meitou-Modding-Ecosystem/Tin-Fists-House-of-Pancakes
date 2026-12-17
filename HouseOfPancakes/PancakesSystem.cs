@@ -104,6 +104,11 @@ public sealed class PancakesSystem(
     ImmutableArray<Plate> _plates = [];
 
     /// <summary>
+    /// The open bills over the tables, as last published.
+    /// </summary>
+    ImmutableArray<TableBill> _tableBills = [];
+
+    /// <summary>
     /// The guest kinds the debug row asked for, sent at the next slow step.
     /// </summary>
     readonly List<string> _sends = [];
@@ -221,6 +226,7 @@ public sealed class PancakesSystem(
         _stock = StandStock(world);
         _cookLines = CookLines(world);
         _plates = Plates.Of(world, Guests, SquadMeals, Catalogue);
+        _tableBills = [.. Guests.OpenBills(world).Select(b => new TableBill(b.Table.Position, b.Worth))];
         _tick = world.Tick;
         _dirty = false;
         Publish();
@@ -365,6 +371,7 @@ public sealed class PancakesSystem(
         Rows = _rows,
         CookLines = _cookLines,
         Plates = _plates,
+        TableBills = _tableBills,
         Tick = _tick,
     };
 
@@ -486,6 +493,11 @@ public sealed record KitchenView(ulong Seed, ImmutableArray<RecipeView> Recipes,
     public ImmutableArray<Plate> Plates { get; init; } = [];
 
     /// <summary>
+    /// What each table's open bill is worth, which the mod's labels show over it.
+    /// </summary>
+    public ImmutableArray<TableBill> TableBills { get; init; } = [];
+
+    /// <summary>
     /// The world's tick the view was made at.
     /// </summary>
     public long Tick { get; init; }
@@ -505,6 +517,11 @@ public sealed record KitchenView(ulong Seed, ImmutableArray<RecipeView> Recipes,
     /// </summary>
     public RecipeView? Find(string key) => Recipes.FirstOrDefault(r => r.Key == key);
 }
+
+/// <summary>
+/// A table whose group has ordered and not yet paid: where it stands and what the orders are worth at full worth (<see cref="Dining.OpenBills"/>).
+/// </summary>
+public sealed record TableBill(System.Numerics.Vector3 At, long Worth);
 
 /// <summary>
 /// A recipe of the book as the windows show it.
