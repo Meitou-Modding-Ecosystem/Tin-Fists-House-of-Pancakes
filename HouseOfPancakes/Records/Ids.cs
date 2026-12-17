@@ -128,6 +128,17 @@ public static class Ids
     public const int MealGoalType = 5305;
 
     /// <summary>
+    /// The steward's post goal's <c>AI_TASK</c>: a steward with nothing else to do stands at its Welcome stand. Listed in the player faction's
+    /// <c>AI Goals</c>.
+    /// </summary>
+    public const string PostGoal = "92-" + FileName;
+
+    /// <summary>
+    /// The steward's post goal's task type, also the row its walk and standing run on (README "Numbers").
+    /// </summary>
+    public const int PostGoalType = 5306;
+
+    /// <summary>
     /// Research: Culinary Arts unlocks the stove and serving table; Mixology, after it, unlocks serving drinks (<c>RESEARCH</c>).
     /// </summary>
     public const string CulinaryResearch = "80-" + FileName, MixologyResearch = "81-" + FileName;

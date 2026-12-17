@@ -39,6 +39,11 @@ public sealed class PancakesSystem(
     Stewards? _stewards;
 
     /// <summary>
+    /// The steward's post goal.
+    /// </summary>
+    readonly StewardPosts _posts = new();
+
+    /// <summary>
     /// The guests, made on first use (they are seated by the stewards).
     /// </summary>
     Dining? _dining;
@@ -193,6 +198,7 @@ public sealed class PancakesSystem(
         chooser.Jobs(Servers.Type, ServerJobs);
         chooser.Goal(Dining.Row, Guests);
         chooser.Goal(Meals.Row, SquadMeals);
+        chooser.Goal(StewardPosts.Row, _posts);
     }
 
     /// <inheritdoc />
@@ -204,6 +210,7 @@ public sealed class PancakesSystem(
         CookJobs.Step(world);
         _bars.Show(world, CookJobs.Bars(world));
         StewardJobs.Step(world);
+        _posts.Step(world);
         SendQueued(world);
         Chairs.KeepPrivate(world);
         Guests.Step(world, Menu, PancakesSettings.Current);
@@ -432,6 +439,7 @@ public sealed class PancakesSystem(
         hasher.Add(Bills.Count);
         hasher.Add(CookJobs.Busy);
         hasher.Add(StewardJobs.OnDuty);
+        hasher.Add(_posts.Count);
         hasher.Add(ServerJobs.OnDuty);
         Menu.Hash(ref hasher);
         Guests.Hash(ref hasher);

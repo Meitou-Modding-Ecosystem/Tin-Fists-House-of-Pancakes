@@ -220,9 +220,10 @@ The Welcome Stand offers "Work as: Seat Guests" (task type 5302, `Guests/Steward
 the stand's painted front, facing out (above). When a group waits and a table fits it, a steward standing at its post seats it: the steward walks to the table and back,
 and the guests walk to their seats. Without a steward on duty a group waits until it leaves.
 
-The job runs only while a group waits that a table fits, or while the steward walks a group to its table (`Guests/Posts.cs`). With nothing to
-do, a steward whose job list holds only Seat Guests keeps its post; one with other jobs gets on with them and comes back when a group waits. So
-one person can seat guests and serve tables, in the job list's order.
+The job runs only while a group waits that a table fits, or while the steward walks a group to its table, so one person can seat guests and
+serve tables in the job list's order. With no work in any of its jobs, a player's character holding Seat Guests (jobs switch on) stands at its
+stand's post, facing out: the goal "Keeping the restaurant's post" (task type 5306, AI_TASK 92-, TP_FLUFF, in the player faction's AI Goals,
+`Guests/StewardPosts.cs`), which the chooser weighs only after every job and more pressing goal, just before idling.
 
 ## Server
 
@@ -237,7 +238,7 @@ one it was given at. A free server picks, in this order, an errand no other serv
    stoves, the oldest dish first.
 
 The job runs only while there is such an errand. With nothing to do, a server whose job list holds only Serve Tables stands in front of its
-table; one with other jobs gets on with them and comes back when a table needs it.
+table (`Guests/Posts.cs`); one with other jobs gets on with them and comes back when a table needs it.
 
 ## Service
 
