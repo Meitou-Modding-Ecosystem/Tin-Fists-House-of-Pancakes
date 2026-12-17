@@ -39,6 +39,8 @@ public sealed class HouseOfPancakesMod : IMod, IModDataPhase
     public void EditData(ModDataContext context)
     {
         foreach (var record in PancakesData.Records(context.Data)) context.Apply(record);
+        int linked = AnimationRecords.LinkRaces(context);
+        context.Log($"animations linked to {linked} races on the human skeletons");
     }
 
     /// <summary>

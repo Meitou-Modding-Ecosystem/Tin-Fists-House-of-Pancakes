@@ -71,6 +71,8 @@ these ids.
 | Restaurant Stool, Sitting Box, Bench | `16-`, `17-`, `18-HouseOfPancakes.mod` | Stool (`3468-otto.mod`), Sitting Box (`16858-nodes_otto1.mod`), Bench (`3461-otto.mod`), their cost | the game seat's chair; only guests and squad meals sit on it, closed to idle sitters |
 | Dining at the restaurant | `90-HouseOfPancakes.mod` | new `AI_TASK`, task type 5303, urgent | the guest goal, added to every race's and the player faction's `AI Goals` |
 | A meal at the restaurant | `91-HouseOfPancakes.mod` | new `AI_TASK`, task type 5305, urgent | the squad meal goal, added to the player faction's `AI Goals` |
+| houseofpancakes_server_talk | `93-HouseOfPancakes.mod` | new `ANIMATION`, category 0, looped, whole body | the server's talking clip, held as a mod clip (Animations below) |
+| House of Pancakes animations | `94-HouseOfPancakes.mod` | new `ANIMATION_FILE` | names the clip files; linked to every race on the human skeletons (Animations below) |
 | Restaurant guests | `1002-` to `1306-HouseOfPancakes.mod` | each guest kind's squad template | `1000 + 100 x kind + size`: the leader plus size - 1 of its first member, `dont multiply` |
 
 The pieces sit in the RESTAURANT build menu and found a player outpost where they stand, once Culinary Arts is done.
@@ -237,6 +239,9 @@ one it was given at. A free server picks, in this order, an errand no other serv
 4. An ordered dish waiting on the base's serving tables or stoves, fetched into its hands (the oldest order first): serving tables before
    stoves, the oldest dish first.
 
+Once there, a server faces the table (the stove when calling orders) and talks (Animations below): while it takes orders, and for one play
+of the clip (5.2 seconds) after calling the orders, bringing a dish or bringing the bill, before its next errand.
+
 The job runs only while there is such an errand. With nothing to do, a server whose job list holds only Serve Tables stands in front of its
 table (`Guests/Posts.cs`); one with other jobs gets on with them and comes back when a table needs it.
 
@@ -318,13 +323,23 @@ stands it has. Fiefdom sends a group every `VisitorHours / (1 + 0.35 × draw)` h
 `Initialize`, so the mod never references Fiefdom; without it nothing is patched, and a Fiefdom without that method only gets a log line.
 Fiefdom's town window still lists only its own shops and inn in the visitors line.
 
+## Animations
+
+`items/animations/houseofpancakes_male.skeleton` / `houseofpancakes_female.skeleton` hold the mod's clips on male_skeleton / female_skeleton
+bones: Kenshi Animations' `kr_stand_and_chat` (Meshy's Stand_and_Chat, 5.17 s) copied as `houseofpancakes_server_talk` by
+`python3 -I tools/copy-clips.py <kenshiraces_anims_<gender>.skeleton> <out> kr_stand_and_chat=houseofpancakes_server_talk`, so the mod needs
+no Kenshi Animations. The data phase adds an ANIMATION_FILE (`94-`) naming them and links it to every race on the human skeletons
+(`AnimationRecords.OnHumanSkeleton`: a `male mesh` under `data/character/meshes/` but the Hive Queen's, or a fitted body in any mod's
+`items/races/`), and an ANIMATION record per clip (`93-`, category 0 with no idle flag or move speed, so no idle or walk picks it). A server
+holds the clip through `CharacterCold.ModClip`, set at each step it talks and cleared when it stops. Only races loaded before the mod get the
+clips: it goes below Kenshi Races and its race packs in the mod list, or their servers talk standing still.
+
 ## Design
 
 The owner's rules for the parts still to come:
 
 - Drinks are ordered first when the drinks menu is on, and billed like food.
 - The restaurant's own decorations count here and in Bathhouse's soak quality.
-- A server plays a talk animation while taking and calling orders.
 
 ## What's new
 
