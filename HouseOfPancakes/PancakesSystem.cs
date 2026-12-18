@@ -79,6 +79,16 @@ public sealed class PancakesSystem(
     bool _dirty;
 
     /// <summary>
+    /// Whether the dishes in the world wait to be mended (<see cref="Dishes.Mend(World, IngredientCatalogue)"/>): set by a load.
+    /// </summary>
+    bool _mendDue = true;
+
+    /// <summary>
+    /// How often, in checks, the dishes are mended besides after a load: characters and buildings loaded later bring theirs.
+    /// </summary>
+    const int MendEveryChecks = 10;
+
+    /// <summary>
     /// What each Welcome stand's base holds of every ingredient, by stand site id (counted each slow step).
     /// </summary>
     ImmutableDictionary<string, ImmutableDictionary<string, int>> _stock = ImmutableDictionary<string, ImmutableDictionary<string, int>>.Empty;
@@ -211,6 +221,7 @@ public sealed class PancakesSystem(
     {
         if (world.Tick % CheckEveryTicks != 0) return;
 
+        MendDishes(world);
         _lamps.Step(world);
         CookJobs.Step(world);
         _bars.Show(world, CookJobs.Bars(world));
@@ -231,6 +242,17 @@ public sealed class PancakesSystem(
         _tick = world.Tick;
         _dirty = false;
         Publish();
+    }
+
+    /// <summary>
+    /// Mends the world's dishes after a load and every <see cref="MendEveryChecks"/> checks.
+    /// </summary>
+    void MendDishes(World world)
+    {
+        if (!_mendDue && world.Tick % (CheckEveryTicks * MendEveryChecks) != 0) return;
+
+        _mendDue = false;
+        Dishes.Mend(world, Catalogue);
     }
 
     /// <summary>
@@ -435,6 +457,7 @@ public sealed class PancakesSystem(
         if (version >= 3) Guests.Read(reader, DiningFormat(version));
         if (version >= 6) SquadMeals.Read(reader);
 
+        _mendDue = true;
         Publish();
     }
 
