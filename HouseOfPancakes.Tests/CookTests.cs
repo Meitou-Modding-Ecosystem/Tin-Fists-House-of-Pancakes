@@ -97,6 +97,54 @@ public sealed class CookTests
     }
 
     [Fact]
+    public void A_load_that_left_dishes_holding_more_than_their_full_value_is_mended_everywhere()
+    {
+        var rig = new Rig();
+        float full = DishValue.Nutrition(rig.BreadOnly, rig.Kitchen.Catalogue);
+        var stored = Loaded(rig);
+        var carried = Loaded(rig);
+        var bagged = Loaded(rig);
+        var dropped = Loaded(rig);
+        var eaten = Loaded(rig);
+        eaten.Charges = 5;
+        Assert.True(rig.World.Machines.Find(rig.Stove.Id)!.Storage!.Add(stored));
+        var who = rig.World.Characters.Spawn(new CharacterHot { Position = new Vector3(5000, 0, 0), Health = 100 },
+            new CharacterCold { Name = "C", Inventory = new Inventory() }, 0);
+        var own = rig.World.Characters.Cold(who.Slot)!.Inventory!;
+        own.Items.Add(carried);
+        own.Items.Add(eaten);
+        own.Items.Add(new ItemInstance { Record = "bag", Contents = new Inventory { Items = { bagged } } });
+        rig.World.GroundItems.Drop(dropped, new Vector3(5000, 0, 10), 0);
+
+        Assert.Equal(5, Dishes.Mend(rig.World, rig.Kitchen.Catalogue));
+
+        Assert.All(new[] { stored, carried, bagged, dropped, eaten }, dish => Assert.Equal(full, dish.MaxCharges));
+        Assert.Equal(0, Dishes.Mend(rig.World, rig.Kitchen.Catalogue));
+    }
+
+    [Fact]
+    public void Mending_leaves_a_whole_dish_and_other_items_alone()
+    {
+        var rig = new Rig();
+        var dish = Dishes.Make(rig.World, rig.BreadOnly, rig.Kitchen.Catalogue)!;
+        var bread = new ItemInstance { Record = rig.Bread, Charges = 30, MaxCharges = 1 };
+
+        Assert.False(Dishes.Mend(dish, rig.Kitchen.Catalogue));
+        Assert.False(Dishes.Mend(bread, rig.Kitchen.Catalogue));
+        Assert.Equal(1, bread.MaxCharges);
+    }
+
+    /// <summary>
+    /// A dish as a load leaves it: its charges kept, its full value rebuilt from the Dish record (1).
+    /// </summary>
+    static ItemInstance Loaded(Rig rig)
+    {
+        var dish = Dishes.Make(rig.World, rig.BreadOnly, rig.Kitchen.Catalogue)!;
+        dish.MaxCharges = 1;
+        return dish;
+    }
+
+    [Fact]
     public void A_stove_cooks_without_a_serving_table_and_keeps_the_dish()
     {
         var rig = new Rig(table: false);

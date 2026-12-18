@@ -153,6 +153,11 @@ A dish is a Dish item whose tag (under `house.of.pancakes`) holds its recipe's k
 what its ingredients would. A trader prices it as the Dish record scaled to the recipe's worth (`PancakesSystem.Price`). Its tooltip shows the
 recipe's name from the save's book and its worth. A recipe cooked for the first time enters the book.
 
+A save keeps a dish's charges but not its full value, so a load rebuilds that from the Dish record (1), and the engine's food pick
+(`FeedSystem.Best`) takes a dish holding more than its full value for no food: its carrier never eats it, and when hungry fetches food that
+"Ditch items" puts straight back. `Dishes.Mend` gives every dish carried, bagged, stored or on the ground its recipe's nutrition back as its
+full value, on the first check after a load and every 10 checks after (for characters and buildings loaded later).
+
 The dish's record follows its shape, as its look on the table does: a bake is the casserole (`2-`), a salad or skewer the grilled meat (`3-`),
 a toast or odd toast the flapjacks (`4-`), a taco or odd taco the taco (`5-`), any other the rice bowl (`1-`, which dishes cooked before the
 kinds keep) (`Cooking/DishKinds.cs`). Each record names its own icon, `.\mods\HouseOfPancakes\items\icons\houseofpancakes-dish-<kind>.png`

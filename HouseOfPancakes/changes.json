@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.18.1",
+    "lines": [
+      "Dishes carried over a save and load count as food again, so hungry characters eat them instead of fetching food and putting it straight back."
+    ]
+  },
+  {
     "version": "0.18.0",
     "lines": [
       "Fiefdom's residents who are off work now come to eat at the restaurant in place of some outside groups, and pay from their household's purse."
