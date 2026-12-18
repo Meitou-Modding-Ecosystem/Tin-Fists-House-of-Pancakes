@@ -29,7 +29,7 @@ public enum IngredientKind
 /// <param name="Kind">Starch, liquid or filling.</param>
 /// <param name="Alcohol">An alcoholic drink (a liquid).</param>
 /// <param name="Worth">The game's trade value of one unit (<c>ItemValue</c>, quality 50, category mult applied).</param>
-/// <param name="Nutrition">The hunger points one unit feeds: food's charges times <c>food quality mult</c>, 0 for what is not food.</param>
+/// <param name="Nutrition">The hunger points one unit feeds in a dish (<see cref="CookedNutrition"/>).</param>
 public sealed record Ingredient(string Id, string Name, IngredientKind Kind, bool Alcohol, int Worth, float Nutrition)
 {
     /// <summary>

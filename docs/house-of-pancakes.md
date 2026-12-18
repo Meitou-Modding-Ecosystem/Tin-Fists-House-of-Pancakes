@@ -15,7 +15,16 @@ pay the bill and a tip set by service quality.
 | Starch | name holds bread, food cube, gohan, rice (not riceweed), flour, bun, loaf, dough, tortilla, cracker, biscuit, noodle, pancake, waffle or pastry | Bread, Foodcube, Gohan, Rice Bowl, Strawflour |
 | Filling | anything else | Greenfruit, Raw Meat, Dried Meat, Hashish |
 
-Worth is the game's trade value (`ItemValue`, quality 50); nutrition is a food's or raw meat's `charges` x `food quality mult`, else 0.
+Worth is the game's trade value (`ItemValue`, quality 50). Nutrition is what one unit feeds in a dish (`Recipes/CookedNutrition.cs`), from
+the merged data's recipes (each item's `ingredients`, an amount over 100 being the units one item takes) and `charges` x `food quality mult`:
+
+- food (`item function` 3) feeds its own (Bread 30, Dried Meat 15);
+- Water and alcohol feed nothing;
+- anything else feeds the most any recipe of a food makes of one unit of it: the food's nutrition, less what its food inputs feed themselves,
+  split evenly over the units of its other inputs, liquids left out, and handed down through an input that is not food to that input's own
+  recipe (Bread's 30 to Strawflour, then 3 to each of its 10 Wheatstraw). Raw meat keeps its own when that is more. With the base data Raw
+  Meat feeds 15 (Dried Meat), Greenfruit 5.6 (Foodcube less its Bread), Riceweed 2.2 (Gohan), Wheatstraw 3;
+- what no recipe cooks into food (Tobacco, Hemp, Hashish) feeds 4, about one crop's worth.
 The F10 row "House of Pancakes: list ingredients" lists them with their kind, worth and nutrition.
 
 ## Recipes
@@ -312,7 +321,7 @@ the same research's unlocks.
 | What | Rule |
 | --- | --- |
 | Worth | ingredients' worth x (1 + 2% x cooking hours); cooking takes a flat 10 game minutes. Guests pay the full worth, not a trader's sale price, and the tip is the only markup |
-| Nutrition | the ingredients' summed |
+| Nutrition | the ingredients' summed (above) |
 | Service quality | +4% per cell used, +16% per different ingredient, +10% for alcohol in a dish that is not a drink |
 
 ## Check Recipes
