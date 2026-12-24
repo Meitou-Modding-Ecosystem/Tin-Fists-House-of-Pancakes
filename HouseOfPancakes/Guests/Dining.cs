@@ -251,7 +251,7 @@ public sealed class Dining(
         if (cap < 1) return false;
 
         int size = Math.Min(cap, Arrivals.Roll(world, Serial, purpose, cap));
-        var diners = Residents.Pick(world, stand.Position, DearestDish(menu), size, id => Busy(world, id));
+        var diners = Residents.Pick(world, stand.Position, DearestDish(menu), size, stand.Owner, id => Busy(world, id));
         if (diners.Count == 0) return false;
 
         string tag = $"house.of.pancakes.residents.{Serial}";

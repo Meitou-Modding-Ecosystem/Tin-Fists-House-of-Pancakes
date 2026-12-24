@@ -49,16 +49,16 @@ public static class Residents
     public static Squad? SquadOf(World world, int slot) => world.Characters.Cold(slot) is { } cold ? world.Squads.Find(cold.SquadId) : null;
 
     /// <summary>
-    /// Up to <paramref name="size"/> residents free to dine (<see cref="Free"/>), the household with the most of them first, then the rest by squad
-    /// and slot; empty for none.
+    /// Up to <paramref name="size"/> residents of <paramref name="faction"/> (the stand owner's) free to dine (<see cref="Free"/>), the household with
+    /// the most of them first, then the rest by squad and slot; empty for none.
     /// </summary>
-    public static List<CharacterId> Pick(World world, Vector3 stand, long price, int size, Func<CharacterId, bool> busy)
+    public static List<CharacterId> Pick(World world, Vector3 stand, long price, int size, int faction, Func<CharacterId, bool> busy)
     {
         var table = world.Characters;
         var free = new List<(int Squad, int Slot)>();
         for (int slot = 0; slot < table.HighWater; slot++)
         {
-            if (Free(world, slot, stand, price, busy)) free.Add((table.Cold(slot)!.SquadId, slot));
+            if (Free(world, slot, stand, price, faction, busy)) free.Add((table.Cold(slot)!.SquadId, slot));
         }
 
         var households = free.GroupBy(f => f.Squad)
@@ -71,14 +71,15 @@ public static class Residents
     }
 
     /// <summary>
-    /// Whether a character is a resident free to dine: alive and up, in a Fiefdom household whose purse holds <paramref name="price"/>, holding no
+    /// Whether a character is a resident free to dine: of <paramref name="faction"/>, alive and up, in a Fiefdom household whose purse holds <paramref name="price"/>, holding no
     /// job (not assigned to work), within <see cref="InviteReach"/> of the stand and not <paramref name="busy"/> (a guest or a squad meal's diner).
     /// </summary>
-    static bool Free(World world, int slot, Vector3 stand, long price, Func<CharacterId, bool> busy)
+    static bool Free(World world, int slot, Vector3 stand, long price, int faction, Func<CharacterId, bool> busy)
     {
         var table = world.Characters;
         if (!table.Next[slot].Alive || table.Cold(slot) is not { IsPlayer: true, Animal: null, Medical.Incapacitated: false, DiedTick: < 0 } cold)
             return false;
+        if (cold.Faction != faction) return false;
         if (cold.Jobs.Count > 0 || SquadOf(world, slot) is not { } squad || !IsHousehold(squad) || squad.Money < price) return false;
         if (Base.Flat(table.Next[slot].Position, stand) > InviteReach) return false;
 

@@ -346,7 +346,8 @@ by name like the draw, drops every seat closed to the public itself (`BuildSite.
 
 `Guests/Residents`. Fiefdom's residents dine in place of outside groups, never on top of them. A resident is a player character whose squad
 Fiefdom tags `home:` with its own purse (the player's own squads never come). Once an outside group has set out that game day, every other
-group due goes to residents while any are free: off work (no job), up, within 3000 units of the stand, not already a guest or at a squad
+group due goes to residents while any are free: of the stand owner's faction, off work (no job), up, within 3000 units of the stand, not
+already a guest or at a squad
 meal, and with the dearest menu dish's full worth in the household's purse. The group's size is rolled as for an outside group and filled from
 the largest household first. Residents become guests at once and walk to the stand from where they are; seating, orders and bills are a
 guest's. Each pays its full bill, tip included, from the household's purse, as much as it holds. When no resident is free the outside group

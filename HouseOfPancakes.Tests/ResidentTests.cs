@@ -88,6 +88,19 @@ public sealed class ResidentTests
     }
 
     [Fact]
+    public void Townsfolk_of_another_faction_never_come()
+    {
+        var rig = Open();
+        var clans = Household(1000, faction: 5);
+        Put(rig, clans, new Vector3(200, 0, 0), faction: 5);
+        OutsideCame(rig);
+        rig.Step();
+
+        Assert.Empty(rig.Dining.Parties);
+        Assert.Empty(Residents.Pick(rig.World, rig.Stand.Position, 10, 2, rig.Stand.Owner, _ => false));
+    }
+
+    [Fact]
     public void The_largest_household_comes_first()
     {
         var rig = Open();
@@ -98,7 +111,7 @@ public sealed class ResidentTests
         var a = Put(rig, pair, new Vector3(210, 0, 0));
         var b = Put(rig, pair, new Vector3(220, 0, 0));
 
-        var picked = Residents.Pick(rig.World, rig.Stand.Position, 10, 2, _ => false);
+        var picked = Residents.Pick(rig.World, rig.Stand.Position, 10, 2, rig.Stand.Owner, _ => false);
 
         Assert.Equal([a, b], picked);
     }
@@ -204,19 +217,20 @@ public sealed class ResidentTests
     /// <summary>
     /// A squad of the player's with <paramref name="money"/>: a Fiefdom household (tag "home:house-1", its own purse) unless told otherwise.
     /// </summary>
-    static Squad Household(long money, string? tag = "home:house-1", bool purse = true)
+    static Squad Household(long money, string? tag = "home:house-1", bool purse = true, int faction = 0)
     {
-        var squad = new Squad { Id = s_nextSquad++, TemplateId = "t", Faction = 0, OwnPurse = purse, Money = money };
+        var squad = new Squad { Id = s_nextSquad++, TemplateId = "t", Faction = faction, OwnPurse = purse, Money = money };
         if (tag is not null) squad.ModTags[Residents.ModId] = tag;
         return squad;
     }
 
     /// <summary>
-    /// A player character in <paramref name="squad"/> at <paramref name="at"/>, holding a job when <paramref name="job"/>.
+    /// A player character of <paramref name="faction"/> in <paramref name="squad"/> at <paramref name="at"/>, holding a job when
+    /// <paramref name="job"/>.
     /// </summary>
-    static CharacterId Put(DiningRig rig, Squad squad, Vector3 at, bool job = false)
+    static CharacterId Put(DiningRig rig, Squad squad, Vector3 at, bool job = false, int faction = 0)
     {
-        var cold = new CharacterCold { Name = "R", IsPlayer = true, Medical = new MedicalState([]), SquadId = squad.Id };
+        var cold = new CharacterCold { Name = "R", IsPlayer = true, Medical = new MedicalState([]), SquadId = squad.Id, Faction = faction };
         if (job) cold.Jobs.Add(new PermaJob(TaskType.JobMedic, "machine-1"));
 
         var id = rig.World.Characters.Spawn(new CharacterHot { Position = at, Health = 100 }, cold, 0);

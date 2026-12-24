@@ -1,6 +1,6 @@
 {
   "id": "house.of.pancakes",
-  "version": "0.19.0",
+  "version": "0.19.1",
   "apiVersion": 4,
   "gameVersion": ">=0.27.0",
   "assemblies": [

@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.19.1",
+    "lines": [
+      "Multiplayer: Fiefdom townsfolk of another clan no longer come to eat at your restaurant and pay you from their own purse."
+    ]
+  },
+  {
     "version": "0.19.0",
     "lines": [
       "Dishes feed what their ingredients would once cooked. Raw meat counts as dried meat, crops as what the game cooks them into, and tobacco or hemp give a little."
