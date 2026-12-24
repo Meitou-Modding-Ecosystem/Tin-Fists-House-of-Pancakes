@@ -125,4 +125,51 @@ public sealed class StaffTests
         Assert.Equal(table.Id, party.Table);
         Assert.Equal(DecisionCheck.Runs, rig.Stewards.CanRun(rig.World, staff, 1));
     }
+
+    [Fact]
+    public void A_server_keeps_its_errand_when_an_earlier_job_is_removed()
+    {
+        var rig = new DiningRig();
+        var table = rig.Site("two", Ids.Table2, new Vector3(100, 0, 0));
+        rig.Seated(2, table);
+        int staff = rig.Staff(Base.FrontOf(table), new PermaJob(Stewards.Type, rig.Stand.Id), new PermaJob(Servers.Type, table.Id));
+        rig.Servers.Start(rig.World, staff, 1);
+        rig.StepServers();
+        var who = rig.World.Characters.IdOf(staff);
+        var errand = rig.Servers.ErrandOf(who);
+        Assert.NotNull(errand);
+
+        RemoveFirstJob(rig, staff);
+
+        Assert.Equal(DecisionCheck.Runs, rig.Servers.CanRun(rig.World, staff, 0));
+        rig.Servers.Start(rig.World, staff, 0);
+        Assert.Same(errand, rig.Servers.ErrandOf(who));
+    }
+
+    [Fact]
+    public void A_steward_walking_a_group_to_its_table_goes_on_when_an_earlier_job_is_removed()
+    {
+        var rig = new DiningRig();
+        var table = rig.Site("two", Ids.Table2, new Vector3(100, 0, 0));
+        int staff = rig.Staff(Stewards.Post(rig.Stand), new PermaJob(Servers.Type, table.Id), new PermaJob(Stewards.Type, rig.Stand.Id));
+        rig.Party(2, atStand: true);
+        rig.Step();
+        rig.Stewards.Start(rig.World, staff, 1);
+        rig.World.Characters.Next[staff].Task = (byte)CharacterTask.Idle;
+        rig.Step();
+
+        RemoveFirstJob(rig, staff);
+
+        Assert.Equal(DecisionCheck.Runs, rig.Stewards.CanRun(rig.World, staff, 0));
+    }
+
+    /// <summary>
+    /// Takes the first job out of a character's list as the game's Remove job does: the running job's index follows its job.
+    /// </summary>
+    static void RemoveFirstJob(DiningRig rig, int slot)
+    {
+        var cold = rig.World.Characters.Cold(slot)!;
+        cold.Jobs.RemoveAt(0);
+        cold.Running = cold.Running! with { Job = cold.Running.Job - 1 };
+    }
 }

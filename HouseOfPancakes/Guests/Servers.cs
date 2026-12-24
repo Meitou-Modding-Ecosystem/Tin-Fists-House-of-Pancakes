@@ -100,6 +100,11 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
     sealed record Duty(int Job, string Table)
     {
         /// <summary>
+        /// The job's index, kept in step with the list as the player reorders or shortens it (<see cref="JobOf"/>).
+        /// </summary>
+        public int Job { get; set; } = Job;
+
+        /// <summary>
         /// The errand under way; null when free.
         /// </summary>
         public Errand? Errand { get; set; }
@@ -150,7 +155,8 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
         if (TableOf(world, slot, k) is not { } table) return;
 
         var who = world.Characters.IdOf(slot);
-        if (!_duty.TryGetValue(who, out var duty) || duty.Job != k) _duty[who] = duty = new Duty(k, table.Id);
+        if (!_duty.TryGetValue(who, out var duty) || JobOf(world, slot, duty) != k) _duty[who] = duty = new Duty(k, table.Id);
+        duty.Job = k;
 
         Walk(world, slot, duty, duty.Errand?.Point ?? Base.FrontOf(table));
     }
@@ -159,7 +165,7 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
     public void Stop(World world, int slot, int k)
     {
         var who = world.Characters.IdOf(slot);
-        if (!_duty.TryGetValue(who, out var duty) || duty.Job != k) return;
+        if (!_duty.TryGetValue(who, out var duty) || JobOf(world, slot, duty) != k) return;
 
         _duty.Remove(who);
         Talk(world, slot, null);
@@ -178,8 +184,12 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
         foreach (var (who, duty) in _duty.OrderBy(d => d.Key.Slot).ToList())
         {
             if (!world.Characters.TryResolveNext(who, out int slot)) _duty.Remove(who);
-            else if (!OnRow(world, slot) || world.Buildings.Find(duty.Table) is not { } table) Leave(world, slot, who);
-            else StepOne(world, slot, who, duty, table, menu, settings);
+            else if (!OnRow(world, slot) || JobOf(world, slot, duty) < 0 || world.Buildings.Find(duty.Table) is not { } table) Leave(world, slot, who);
+            else
+            {
+                duty.Job = JobOf(world, slot, duty);
+                StepOne(world, slot, who, duty, table, menu, settings);
+            }
         }
     }
 
@@ -429,7 +439,7 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
     /// The server's duty at job <paramref name="k"/> while it still runs the job's row; null otherwise.
     /// </summary>
     Duty? DutyOf(World world, int slot, int k) =>
-        _duty.TryGetValue(world.Characters.IdOf(slot), out var duty) && duty.Job == k && OnRow(world, slot) ? duty : null;
+        _duty.TryGetValue(world.Characters.IdOf(slot), out var duty) && JobOf(world, slot, duty) == k && OnRow(world, slot) ? duty : null;
 
     /// <summary>
     /// The dining table of the server's job <paramref name="k"/>, built and standing; null for another job.
@@ -441,6 +451,13 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
 
         return world.Buildings.Find(site) is { } table && Seating.IsTable(world, table) ? table : null;
     }
+
+    /// <summary>
+    /// The index of the server's job now: the running job's while it is on the job's row, which the game keeps pointing at its job when the player
+    /// moves or removes jobs in the list (-1 once its job left the list); else the index it went on duty with.
+    /// </summary>
+    static int JobOf(World world, int slot, Duty duty) =>
+        world.Characters.Cold(slot)?.Running is { Source: TaskSource.Job, Implicit: false } run && run.Row == Type ? run.Job : duty.Job;
 
     /// <summary>
     /// Whether the server still runs the job's row (another task, an order or a fight takes it off duty).
