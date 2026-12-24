@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.19.3",
+    "lines": [
+      "Stewards and servers carry on with what they were doing when you move or remove other jobs in their list."
+    ]
+  },
+  {
     "version": "0.19.2",
     "lines": [
       "After loading a save, guests waiting at the Welcome stand are seated in the order they came, as before the save."

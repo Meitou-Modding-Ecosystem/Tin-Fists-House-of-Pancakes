@@ -40,6 +40,11 @@ public sealed class Stewards(Func<Dining?>? dining = null) : IJobSource
     sealed record Duty(int Job, string Stand)
     {
         /// <summary>
+        /// The job's index, kept in step with the list as the player reorders or shortens it (<see cref="JobOf"/>).
+        /// </summary>
+        public int Job { get; set; } = Job;
+
+        /// <summary>
         /// Where it walks a group to; null when it keeps its post.
         /// </summary>
         public Vector3? Escort { get; set; }
@@ -90,7 +95,8 @@ public sealed class Stewards(Func<Dining?>? dining = null) : IJobSource
         if (StandOf(world, slot, k) is not { } stand) return;
 
         var who = world.Characters.IdOf(slot);
-        if (!_duty.TryGetValue(who, out var duty) || duty.Job != k) _duty[who] = duty = new Duty(k, stand.Id);
+        if (!_duty.TryGetValue(who, out var duty) || JobOf(world, slot, duty) != k) _duty[who] = duty = new Duty(k, stand.Id);
+        duty.Job = k;
 
         Walk(world, slot, duty, duty.Escort ?? Post(stand));
     }
@@ -99,7 +105,7 @@ public sealed class Stewards(Func<Dining?>? dining = null) : IJobSource
     public void Stop(World world, int slot, int k)
     {
         var who = world.Characters.IdOf(slot);
-        if (!_duty.TryGetValue(who, out var duty) || duty.Job != k) return;
+        if (!_duty.TryGetValue(who, out var duty) || JobOf(world, slot, duty) != k) return;
 
         _duty.Remove(who);
         TaskStart.Stand(world.Characters, slot);
@@ -116,12 +122,14 @@ public sealed class Stewards(Func<Dining?>? dining = null) : IJobSource
     {
         foreach (var (who, duty) in _duty.ToList())
         {
-            if (!world.Characters.TryResolveNext(who, out int slot) || !OnRow(world, slot) || world.Buildings.Find(duty.Stand) is not { } stand)
+            if (!world.Characters.TryResolveNext(who, out int slot) || !OnRow(world, slot) || JobOf(world, slot, duty) < 0
+                || world.Buildings.Find(duty.Stand) is not { } stand)
             {
                 _duty.Remove(who);
                 continue;
             }
 
+            duty.Job = JobOf(world, slot, duty);
             StepOne(world, slot, duty, stand);
         }
     }
@@ -203,7 +211,7 @@ public sealed class Stewards(Func<Dining?>? dining = null) : IJobSource
     /// The steward's duty at job <paramref name="k"/> while it still runs the job's row; null otherwise.
     /// </summary>
     Duty? DutyOf(World world, int slot, int k) =>
-        _duty.TryGetValue(world.Characters.IdOf(slot), out var duty) && duty.Job == k && OnRow(world, slot) ? duty : null;
+        _duty.TryGetValue(world.Characters.IdOf(slot), out var duty) && JobOf(world, slot, duty) == k && OnRow(world, slot) ? duty : null;
 
     /// <summary>
     /// Whether a group waits at the stand and a table fits it.
@@ -220,6 +228,13 @@ public sealed class Stewards(Func<Dining?>? dining = null) : IJobSource
 
         return world.Buildings.Find(site) is { Complete: true, Destroyed: false, Record: Ids.WelcomeStand } stand ? stand : null;
     }
+
+    /// <summary>
+    /// The index of the steward's job now: the running job's while it is on the job's row, which the game keeps pointing at its job when the player
+    /// moves or removes jobs in the list (-1 once its job left the list); else the index it went on duty with.
+    /// </summary>
+    static int JobOf(World world, int slot, Duty duty) =>
+        world.Characters.Cold(slot)?.Running is { Source: TaskSource.Job, Implicit: false } run && run.Row == Type ? run.Job : duty.Job;
 
     /// <summary>
     /// Whether the steward still runs the job's row (another task, an order or a fight takes it off duty).
