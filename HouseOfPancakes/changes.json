@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.19.2",
+    "lines": [
+      "After loading a save, guests waiting at the Welcome stand are seated in the order they came, as before the save."
+    ]
+  },
+  {
     "version": "0.19.1",
     "lines": [
       "Multiplayer: Fiefdom townsfolk of another clan no longer come to eat at your restaurant and pay you from their own purse."

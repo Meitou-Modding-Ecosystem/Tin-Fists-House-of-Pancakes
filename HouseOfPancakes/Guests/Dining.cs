@@ -75,14 +75,14 @@ public sealed class Dining(
     public const double RoadHours = 24;
 
     /// <summary>
-    /// The groups sent, by tag.
+    /// The groups sent, by tag, in the order they were sent (<see cref="PartyOrder"/>): a loaded game goes through them as the running game did.
     /// </summary>
-    readonly Dictionary<string, Party> _parties = new(StringComparer.Ordinal);
+    readonly SortedDictionary<string, Party> _parties = new(PartyOrder.Instance);
 
     /// <summary>
-    /// The guests, by lasting id.
+    /// The guests, by lasting id, kept in id order as the save writes them, so a loaded game goes through them as the running game did.
     /// </summary>
-    readonly Dictionary<ulong, Guest> _guests = [];
+    readonly SortedDictionary<ulong, Guest> _guests = [];
 
     /// <summary>
     /// The guests found in the world at the last step, by character (replaced whole, so the goal's parallel asks read a stable copy).

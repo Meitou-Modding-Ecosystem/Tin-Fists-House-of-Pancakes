@@ -22,7 +22,7 @@ public static class DiningSave
         writer.Write(dining.PausedUntil);
         writer.Write(dining.Serial);
         writer.Write(dining.Parties.Count);
-        foreach (var party in dining.Parties.OrderBy(p => p.Tag, StringComparer.Ordinal)) WriteParty(writer, party);
+        foreach (var party in dining.Parties) WriteParty(writer, party);
 
         writer.Write(dining.Guests.Count);
         foreach (var guest in dining.Guests.OrderBy(g => g.Who.Value)) WriteGuest(writer, guest);
