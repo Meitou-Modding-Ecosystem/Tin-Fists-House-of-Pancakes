@@ -174,3 +174,34 @@ public sealed class Guest
     /// </summary>
     public long EatenAt { get; set; } = -1;
 }
+
+/// <summary>
+/// The order groups were sent in: by the serial their tag ends with (<c>house.of.pancakes.guests.9</c> before <c>.residents.10</c>), then by tag.
+/// </summary>
+public sealed class PartyOrder : IComparer<string>
+{
+    /// <summary>
+    /// The one comparer.
+    /// </summary>
+    public static PartyOrder Instance { get; } = new();
+
+    /// <inheritdoc />
+    public int Compare(string? x, string? y)
+    {
+        int bySerial = SerialOf(x).CompareTo(SerialOf(y));
+        return bySerial != 0 ? bySerial : StringComparer.Ordinal.Compare(x, y);
+    }
+
+    /// <summary>
+    /// The serial a tag ends with; -1 for none.
+    /// </summary>
+    public static long SerialOf(string? tag)
+    {
+        if (tag is null) return -1;
+
+        int dot = tag.LastIndexOf('.');
+        return long.TryParse(tag.AsSpan(dot + 1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out long serial)
+            ? serial
+            : -1;
+    }
+}

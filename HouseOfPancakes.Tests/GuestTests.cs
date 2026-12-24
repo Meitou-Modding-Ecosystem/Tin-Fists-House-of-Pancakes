@@ -203,6 +203,57 @@ public sealed class GuestTests
     }
 
     [Fact]
+    public void A_loaded_game_seats_the_group_sent_first_as_the_running_game_does()
+    {
+        var rig = new DiningRig();
+        rig.Site("two", Ids.Table2, new Vector3(100, 0, 0));
+        var ninth = Waiting(rig, "house.of.pancakes.guests.9");
+        var tenth = Waiting(rig, "house.of.pancakes.guests.10");
+        rig.Step();
+        using (var stream = new MemoryStream())
+        {
+            using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true)) rig.Dining.Write(writer);
+            stream.Position = 0;
+            using var reader = new BinaryReader(stream);
+            rig.Dining.Read(reader);
+        }
+
+        rig.Steward();
+        rig.Step();
+
+        Assert.Equal("two", rig.Dining.PartyOf(ninth.Tag)?.Table);
+        Assert.Null(rig.Dining.PartyOf(tenth.Tag)?.Table);
+    }
+
+    [Fact]
+    public void Groups_go_in_the_order_they_were_sent_whatever_order_they_are_kept_in()
+    {
+        var dining = new Dining(null, default, new Stewards());
+        foreach (int serial in new[] { 10, 2, 11, 9, 1 })
+            dining.Restore(new Party { Tag = $"house.of.pancakes.{(serial % 2 == 0 ? "residents" : "guests")}.{serial}", Kind = "k", Stand = "s", SentAt = 0 });
+
+        Assert.Equal([1, 2, 9, 10, 11], dining.Parties.Select(p => int.Parse(p.Tag[(p.Tag.LastIndexOf('.') + 1)..])));
+    }
+
+    /// <summary>
+    /// An enlisted group of two with a given tag and its platoon, standing at its spots at the stand.
+    /// </summary>
+    static Party Waiting(DiningRig rig, string tag)
+    {
+        var party = new Party { Tag = tag, Kind = "drifters", Stand = rig.Stand.Id, SentAt = rig.World.GameHours, Enlisted = true };
+        int id = rig.World.Platoons.All.Count();
+        rig.World.Platoons.Add(new Platoon { Id = id, Origin = 0, TemplateId = "t", Key = (ulong)id, ModTag = tag });
+        rig.Dining.Restore(party);
+        for (int place = 0; place < 2; place++)
+        {
+            var who = rig.Spawn(Arrivals.WaitSpot(rig.Stand, place, 2));
+            rig.Dining.Restore(new Guest { Who = rig.World.LastingIds.GetOrGive(who), Party = tag, Place = place });
+        }
+
+        return party;
+    }
+
+    [Fact]
     public void The_largest_group_stays_between_two_and_six()
     {
         var menu = new ServingMenu();
