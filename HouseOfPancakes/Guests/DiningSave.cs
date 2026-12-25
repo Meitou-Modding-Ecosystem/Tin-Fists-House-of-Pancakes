@@ -4,50 +4,86 @@ namespace HouseOfPancakes.Guests;
 
 /// <summary>
 /// The guests in a save: the pacing, then each group and each guest. Format 1 (save 3) held who sat where; 2 (save 4) adds the orders; 3 (save 5)
-/// the chair or floor seat each guest sits on.
+/// the chair or floor seat each guest sits on; 4 (save 8) the residents' turn; 5 (save 9) a restaurant per faction, its Serving Menu and pacing,
+/// and each group's owner.
 /// </summary>
 public static class DiningSave
 {
     /// <summary>
     /// The newest format.
     /// </summary>
-    public const int Version = 4;
+    public const int Version = 5;
 
     /// <summary>
-    /// Writes the guests.
+    /// Writes the restaurants, the groups and the guests.
     /// </summary>
     public static void Write(BinaryWriter writer, Dining dining)
     {
-        writer.Write(dining.NextGroupAt);
-        writer.Write(dining.PausedUntil);
+        writer.Write(dining.Restaurants.Count);
+        foreach (var (faction, restaurant) in dining.Restaurants)
+        {
+            writer.Write(faction);
+            restaurant.Menu.Write(writer);
+            restaurant.WritePacing(writer);
+        }
+
         writer.Write(dining.Serial);
         writer.Write(dining.Parties.Count);
         foreach (var party in dining.Parties) WriteParty(writer, party);
 
         writer.Write(dining.Guests.Count);
         foreach (var guest in dining.Guests.OrderBy(g => g.Who.Value)) WriteGuest(writer, guest);
-
-        writer.Write(dining.OutsideDay);
-        writer.Write(dining.ResidentsNext);
     }
 
     /// <summary>
-    /// Reads guests written in format <paramref name="version"/> into <paramref name="dining"/>.
+    /// Reads guests written in format <paramref name="version"/> into <paramref name="dining"/>. A format before 5 held one restaurant's pacing,
+    /// read into <see cref="Restaurant.Unclaimed"/>.
     /// </summary>
     public static void Read(BinaryReader reader, Dining dining, int version)
     {
-        dining.NextGroupAt = reader.ReadDouble();
-        dining.PausedUntil = reader.ReadDouble();
+        if (version >= 5)
+        {
+            ReadCurrent(reader, dining);
+            return;
+        }
+
+        var old = dining.Restaurant(Restaurant.Unclaimed);
+        old.NextGroupAt = reader.ReadDouble();
+        old.PausedUntil = reader.ReadDouble();
+        ReadGroups(reader, dining, version);
+        if (version < 4) return;
+
+        old.OutsideDay = reader.ReadInt32();
+        old.ResidentsNext = reader.ReadBoolean();
+    }
+
+    /// <summary>
+    /// Reads format 5: each restaurant, then the groups and the guests.
+    /// </summary>
+    static void ReadCurrent(BinaryReader reader, Dining dining)
+    {
+        int restaurants = reader.ReadInt32();
+        for (int i = 0; i < restaurants; i++)
+        {
+            var restaurant = dining.Restaurant(reader.ReadInt32());
+            restaurant.Menu.Read(reader);
+            restaurant.ReadPacing(reader);
+        }
+
+        ReadGroups(reader, dining, Version);
+    }
+
+    /// <summary>
+    /// Reads the serial, the groups and the guests.
+    /// </summary>
+    static void ReadGroups(BinaryReader reader, Dining dining, int version)
+    {
         dining.Serial = reader.ReadInt32();
         int parties = reader.ReadInt32();
-        for (int i = 0; i < parties; i++) dining.Restore(ReadParty(reader));
+        for (int i = 0; i < parties; i++) dining.Restore(ReadParty(reader, version));
 
         int guests = reader.ReadInt32();
         for (int i = 0; i < guests; i++) dining.Restore(ReadGuest(reader, version));
-        if (version < 4) return;
-
-        dining.OutsideDay = reader.ReadInt32();
-        dining.ResidentsNext = reader.ReadBoolean();
     }
 
     /// <summary>
@@ -63,12 +99,13 @@ public static class DiningSave
         writer.Write(party.ArrivedAt);
         writer.Write(party.Table ?? "");
         writer.Write(party.SeatedAt);
+        writer.Write(party.Owner);
     }
 
     /// <summary>
     /// Reads one group.
     /// </summary>
-    static Party ReadParty(BinaryReader reader)
+    static Party ReadParty(BinaryReader reader, int version)
     {
         var party = new Party { Tag = reader.ReadString(), Kind = reader.ReadString(), Stand = reader.ReadString(), SentAt = reader.ReadDouble() };
         party.Enlisted = reader.ReadBoolean();
@@ -76,6 +113,7 @@ public static class DiningSave
         string table = reader.ReadString();
         party.Table = table.Length > 0 ? table : null;
         party.SeatedAt = reader.ReadDouble();
+        if (version >= 5) party.Owner = reader.ReadInt32();
         return party;
     }
 

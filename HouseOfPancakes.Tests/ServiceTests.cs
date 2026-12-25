@@ -44,7 +44,7 @@ public sealed class ServiceTests
         rig.Menu.Offer(Stew.Key, true);
         rig.Step();
 
-        Assert.True(rig.Dining.TakeOrders(rig.World, party, ServerThere(rig), rig.Menu, new PancakesSettings()));
+        Assert.True(rig.Dining.TakeOrders(rig.World, party, ServerThere(rig), new PancakesSettings()));
 
         var guests = rig.Members(party);
         Assert.Equal([Pancake.Key, Stew.Key], guests.Take(2).Select(g => g.Order!).Order());
@@ -92,13 +92,13 @@ public sealed class ServiceTests
         var party = rig.Seated(2, rig.Site("two", Ids.Table2, new Vector3(100, 0, 0)));
         rig.Menu.Offer(Pancake.Key, true);
 
-        Assert.False(rig.Dining.TakeOrders(rig.World, party, rig.World.Tick, rig.Menu, new PancakesSettings()));
+        Assert.False(rig.Dining.TakeOrders(rig.World, party, rig.World.Tick, new PancakesSettings()));
         Assert.All(rig.Members(party), g => Assert.Equal(GuestPhase.Seated, g.Phase));
 
-        Assert.True(rig.Dining.TakeOrders(rig.World, party, ServerThere(rig), rig.Menu, new PancakesSettings()));
+        Assert.True(rig.Dining.TakeOrders(rig.World, party, ServerThere(rig), new PancakesSettings()));
         Assert.All(rig.Members(party), g => Assert.Equal((GuestPhase.Ordered, Pancake.Key), (g.Phase, g.Order)));
         Assert.Equal([Pancake.Key, Pancake.Key], rig.Ordered);
-        Assert.Equal([(Pancake.Key, 2)], rig.Dining.Wanted());
+        Assert.Equal([(Pancake.Key, 2)], rig.Dining.Wanted(0));
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public sealed class ServiceTests
         rig.Members(party)[1].ReadyAt = rig.World.Tick + 1000;
         rig.Menu.Offer(Pancake.Key, true);
 
-        Assert.False(rig.Dining.TakeOrders(rig.World, party, ServerThere(rig), rig.Menu, new PancakesSettings()));
+        Assert.False(rig.Dining.TakeOrders(rig.World, party, ServerThere(rig), new PancakesSettings()));
         Assert.Equal([GuestPhase.Ordered, GuestPhase.Seated], rig.Members(party).Select(g => g.Phase));
     }
 
@@ -135,7 +135,7 @@ public sealed class ServiceTests
         DiningRig.Order(guests[1], Pancake.Key, 9);
         DiningRig.Order(guests[2], Stew.Key, 10);
 
-        Assert.Equal([(Pancake.Key, 1), (Stew.Key, 2)], rig.Dining.Wanted());
+        Assert.Equal([(Pancake.Key, 1), (Stew.Key, 2)], rig.Dining.Wanted(0));
     }
 
     [Fact]
@@ -219,7 +219,7 @@ public sealed class ServiceTests
         rig.Step();
 
         Assert.All(rig.Members(party), g => Assert.Equal(GuestPhase.Eating, g.Phase));
-        Assert.Equal(0, rig.Dining.PausedUntil);
+        Assert.Equal(0, rig.Home.PausedUntil);
     }
 
     [Fact]
@@ -236,7 +236,7 @@ public sealed class ServiceTests
 
         Assert.All(guests, g => Assert.Equal(GuestPhase.Done, g.Phase));
         Assert.True(rig.World.Player.Money > 0);
-        Assert.Equal(rig.World.GameHours + Dining.PauseHours, rig.Dining.PausedUntil, 6);
+        Assert.Equal(rig.World.GameHours + Dining.PauseHours, rig.Home.PausedUntil, 6);
     }
 
     [Fact]
@@ -283,7 +283,7 @@ public sealed class ServiceTests
 
         var guest = Assert.Single(dining.Guests);
         Assert.Equal((GuestPhase.Seated, -1L, (string?)null), (guest.Phase, guest.ReadyAt, guest.Order));
-        Assert.Equal(12.0, dining.NextGroupAt);
+        Assert.Equal(12.0, dining.Restaurant(Restaurant.Unclaimed).NextGroupAt);
     }
 
     /// <summary>

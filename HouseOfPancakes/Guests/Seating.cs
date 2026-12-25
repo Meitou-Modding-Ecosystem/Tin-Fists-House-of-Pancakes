@@ -45,10 +45,10 @@ public sealed class Seating
     public static int SeatsOf(string? record) => record is not null && DiningRecords.Seats.TryGetValue(record, out int seats) ? seats : 0;
 
     /// <summary>
-    /// Whether a site is a finished dining table of the player's.
+    /// Whether a site is a finished dining table of a faction a human plays.
     /// </summary>
     public static bool IsTable(World world, BuildSite site) =>
-        SeatsOf(site.Record) > 0 && site.Complete && !site.Destroyed && site.Owner == world.Player.Faction;
+        SeatsOf(site.Record) > 0 && site.Complete && !site.Destroyed && Played.Faction(world, site.Owner);
 
     /// <summary>
     /// Where a seat of a table is on the ground.
@@ -66,8 +66,8 @@ public sealed class Seating
     public static float FacingTable(BuildSite table, Vector3 seat) => MathF.Atan2(table.Position.X - seat.X, table.Position.Z - seat.Z);
 
     /// <summary>
-    /// The dining table a group of <paramref name="size"/> is seated at: the player's tables within <see cref="Reach"/> of the stand that seat as
-    /// many and are not <paramref name="taken"/>, the fewest seats first, then the nearest; null for none.
+    /// The dining table a group of <paramref name="size"/> is seated at: the stand owner's tables within <see cref="Reach"/> of the stand that seat
+    /// as many and are not <paramref name="taken"/>, the fewest seats first, then the nearest; null for none.
     /// </summary>
     public static BuildSite? FreeTable(World world, BuildSite stand, int size, IReadOnlySet<string> taken) =>
         Tables(world, stand)
@@ -78,15 +78,15 @@ public sealed class Seating
             .FirstOrDefault();
 
     /// <summary>
-    /// The most seats of any of the player's tables within <see cref="Reach"/> of the stand; 0 for none.
+    /// The most seats of any of the stand owner's tables within <see cref="Reach"/> of the stand; 0 for none.
     /// </summary>
     public static int MostSeats(World world, BuildSite stand) => Tables(world, stand).Select(t => SeatsOf(t.Record)).DefaultIfEmpty(0).Max();
 
     /// <summary>
-    /// The player's dining tables within <see cref="Reach"/> of a stand.
+    /// The stand owner's dining tables within <see cref="Reach"/> of a stand.
     /// </summary>
     static IEnumerable<BuildSite> Tables(World world, BuildSite stand) =>
-        world.Buildings.All.Where(t => IsTable(world, t) && Base.Flat(t.Position, stand.Position) <= Reach);
+        world.Buildings.All.Where(t => t.Owner == stand.Owner && IsTable(world, t) && Base.Flat(t.Position, stand.Position) <= Reach);
 
     /// <summary>
     /// The seats of a table's record in its own frame, measured on this table the first time.

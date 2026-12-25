@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using HouseOfPancakes.Kitchen;
 using Meitou.Game.Ui;
 using Meitou.Modding;
 
@@ -10,7 +11,7 @@ namespace HouseOfPancakes.Guests;
 /// says what the orders are worth at full worth. Each frame places the published bills (<see cref="KitchenView.TableBills"/>) at their screen
 /// points; the overlay draws them under the HUD, in the game's floater font.
 /// </summary>
-public sealed class BillLabels(Func<PancakesSystem?> system) : IUiExtension
+public sealed class BillLabels(Func<IKitchenScreen?> system) : IUiExtension
 {
     /// <summary>
     /// How far over the table's centre a label sits, in world units: where the shop sale's floater starts.

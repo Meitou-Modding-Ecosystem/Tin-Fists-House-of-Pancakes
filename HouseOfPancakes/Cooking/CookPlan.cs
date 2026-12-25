@@ -111,7 +111,7 @@ public sealed class CookPlan(PancakesSystem kitchen)
     /// </summary>
     RecipeGrid? Recipe(World world, BuildSite stove, Inventory larder, Inventory? carried)
     {
-        var orders = kitchen.Guests.Wanted().ToList();
+        var orders = kitchen.Guests.Wanted(stove.Owner).ToList();
         var uncovered = Uncovered(world, stove, orders);
         if (uncovered.FirstOrDefault(grid => InBase(world, stove, grid, larder, carried)) is { } order) return order;
 
@@ -134,7 +134,7 @@ public sealed class CookPlan(PancakesSystem kitchen)
     /// </summary>
     string Idle(BuildSite stove)
     {
-        if (kitchen.Guests.Wanted().Any()) return "Every order has its dish ready. Waiting for a server to take it";
+        if (kitchen.Guests.Wanted(stove.Owner).Any()) return "Every order has its dish ready. Waiting for a server to take it";
 
         var bill = kitchen.Bill(stove.Id);
         if (bill.Count == 0) return "No orders and nothing on the stove's bill";

@@ -2,12 +2,14 @@ using GutenStructure.WhatsNew;
 using HouseOfPancakes.Cooking;
 using HouseOfPancakes.Guests;
 using HouseOfPancakes.Kitchen;
+using HouseOfPancakes.Network;
 using HouseOfPancakes.Recipes;
 using HouseOfPancakes.Records;
 using Meitou.Data;
 using Meitou.Data.Gameplay.Economy;
 using Meitou.Modding;
 using Meitou.Simulation;
+using Meitou.Simulation.Production;
 
 namespace HouseOfPancakes;
 
@@ -22,6 +24,11 @@ public sealed class HouseOfPancakesMod : IMod, IModDataPhase
     /// The mod's manifest id.
     /// </summary>
     public const string Id = "house.of.pancakes";
+
+    /// <summary>
+    /// The snapshot extra's name: the kitchen's view (<see cref="KitchenViewCodec"/>).
+    /// </summary>
+    public const string ViewName = "view";
 
     /// <summary>
     /// How many names the sample debug row lists when no count is typed.
@@ -58,28 +65,53 @@ public sealed class HouseOfPancakesMod : IMod, IModDataPhase
         var purpose = context.RngPurpose;
         context.AddSystem(
             "house-of-pancakes", build => _latest = new PancakesSystem(catalogue, dishBase, build.Data, purpose, decorations), SystemAnchor.End);
-        context.AddJobType(Cooks.Type, Cooks.Name);
-        context.AddJobOffer(Cooks.Offer);
-        context.AddJobType(Stewards.Type, Stewards.Name);
-        context.AddJobOffer(Stewards.Offer);
-        context.AddJobType(Servers.Type, Servers.Name);
-        context.AddJobOffer(Servers.Offer);
+        Jobs(context);
         if (FiefdomDraw.Patch(context.Harmony) is { } drawn) context.Log(drawn);
         if (FiefdomSeats.Patch(context.Harmony) is { } seats) context.Log(seats);
         context.AddGoalType(Dining.Row, "House of Pancakes: dining at the restaurant");
         context.AddGoalType(Meals.Row, "House of Pancakes: a squad meal at the restaurant");
         context.AddGoalType(StewardPosts.Row, "House of Pancakes: keeping the restaurant's post");
-        context.AddUi(new StoveWindow(() => _latest, context.Enqueue, () => context.Tick));
-        context.AddUi(new WelcomeWindow(() => _latest, context.Enqueue, () => context.Tick));
-        context.AddUi(new DishTooltip(() => _latest));
-        context.AddUi(new GuestPanels(() => _latest));
-        context.AddFrame(new PlateDrawing(() => _latest, context.Meshes).Frame);
-        var bills = new BillLabels(() => _latest);
+        var feed = Network(context, catalogue);
+        context.AddUi(new StoveWindow(() => feed.Shown, context.Enqueue, () => context.Tick));
+        context.AddUi(new WelcomeWindow(() => feed.Shown, context.Enqueue, () => context.Tick));
+        context.AddUi(new DishTooltip(() => feed.Shown));
+        context.AddUi(new GuestPanels(() => feed.Shown));
+        context.AddFrame(new PlateDrawing(() => feed.Shown, context.Meshes).Frame);
+        var bills = new BillLabels(() => feed.Shown);
         context.AddUi(bills);
         context.AddFrame(bills.Frame);
         context.AddDebugCommand("House of Pancakes: sample recipe names (count)", debug => Samples(debug, catalogue), hasField: true);
         context.AddDebugCommand("House of Pancakes: list ingredients", _ => Told(context, Ingredients(catalogue)));
         context.AddDebugCommand("House of Pancakes: send guests (kind)", debug => Send(context, debug), hasField: true);
+    }
+
+    /// <summary>
+    /// Registers the Cook, Seat Guests and Serve Tables jobs and their offers on the pieces' right-click menus, whose rows send the mod's own
+    /// command so a joined player's take too (<see cref="OfferedJobs"/>).
+    /// </summary>
+    static void Jobs(ModContext context)
+    {
+        context.AddJobType(Cooks.Type, Cooks.Name);
+        context.AddJobType(Stewards.Type, Stewards.Name);
+        context.AddJobType(Servers.Type, Servers.Name);
+        ModJobOffer[] offers = [Cooks.Offer, Stewards.Offer, Servers.Offer];
+        foreach (var offer in offers) context.AddJobOffer(offer);
+
+        OfferedJobs.Register(context, offers);
+    }
+
+    /// <summary>
+    /// The mod's side of a shared game (docs/house-of-pancakes.md "Multiplayer"): its commands, the kitchen's view sent with each snapshot, and the
+    /// feed the interface reads it from.
+    /// </summary>
+    KitchenFeed Network(ModContext context, IngredientCatalogue catalogue)
+    {
+        Commands.Register(context);
+        context.RegisterSnapshotExtra(ViewName, new KitchenViewCodec());
+        context.AddSystem("house-of-pancakes view", _ => new ViewSource(() => _latest), SystemAnchor.End);
+        var feed = new KitchenFeed(catalogue);
+        context.AddFrame(frame => feed.Take(frame.Snapshot));
+        return feed;
     }
 
     /// <summary>

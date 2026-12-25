@@ -1,4 +1,4 @@
-using System.Collections.Immutable;
+using HouseOfPancakes.Kitchen;
 using HouseOfPancakes.Records;
 using Meitou.Game.Ui;
 using Meitou.Modding;
@@ -10,7 +10,7 @@ namespace HouseOfPancakes.Guests;
 /// leaves; a Welcome stand's bars how many wait to be seated; a dining table's who sits there. An owned dining table's Eat here button sits the
 /// selected characters down to a squad meal (docs/house-of-pancakes.md "Squad meals").
 /// </summary>
-public sealed class GuestPanels(Func<PancakesSystem?> system) : IUiExtension
+public sealed class GuestPanels(Func<IKitchenScreen?> system) : IUiExtension
 {
     /// <inheritdoc />
     public string Id => HouseOfPancakesMod.Id + ".guests";
@@ -41,13 +41,9 @@ public sealed class GuestPanels(Func<PancakesSystem?> system) : IUiExtension
         "tables that no guest ordered. An order of yours ends the meal.";
 
     /// <summary>
-    /// Queues the meal for the selected characters of the player's.
+    /// Queues the meal; the server sits down the sender's selected characters of the table owner's (<see cref="Network.Commands.SelectionOf"/>).
     /// </summary>
-    static void EatHere(UiBuildingContext building, string site)
-    {
-        var diners = building.Snapshot.Characters.Where(c => c.Selected && c.IsPlayer).Select(c => c.Id).ToImmutableArray();
-        building.Enqueue(new SquadMealCommand(site, diners) { Tick = building.Tick });
-    }
+    static void EatHere(UiBuildingContext building, string site) => building.Enqueue(new SquadMealCommand(site) { Tick = building.Tick });
 
     /// <summary>
     /// A waiting guest's status; null for anyone else.

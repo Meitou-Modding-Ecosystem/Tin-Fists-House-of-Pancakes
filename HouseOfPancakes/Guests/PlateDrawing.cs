@@ -1,3 +1,4 @@
+using HouseOfPancakes.Kitchen;
 using Meitou.Modding;
 
 namespace HouseOfPancakes.Guests;
@@ -6,7 +7,7 @@ namespace HouseOfPancakes.Guests;
 /// Draws the published plates (<see cref="Plates"/>) each frame, on the host's thread: only while the shown world is the one they were made in,
 /// judged by its tick, so a world left for the main menu or another save shows none.
 /// </summary>
-public sealed class PlateDrawing(Func<PancakesSystem?> system, ModMeshes meshes)
+public sealed class PlateDrawing(Func<IKitchenScreen?> system, ModMeshes meshes)
 {
     /// <summary>
     /// How many ticks the shown world may be past the plates' publish before they count as another world's: a few checks.

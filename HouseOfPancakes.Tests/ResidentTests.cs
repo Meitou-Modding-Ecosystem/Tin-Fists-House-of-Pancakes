@@ -33,8 +33,8 @@ public sealed class ResidentTests
 
         Assert.Empty(rig.Dining.Parties);
 
-        rig.Dining.OutsideDay = Dining.Day(rig.World.GameHours) - 1;
-        rig.Dining.ResidentsNext = true;
+        rig.Home.OutsideDay = Dining.Day(rig.World.GameHours) - 1;
+        rig.Home.ResidentsNext = true;
         rig.Step();
 
         Assert.Empty(rig.Dining.Parties);
@@ -53,10 +53,10 @@ public sealed class ResidentTests
         var party = Assert.Single(rig.Dining.Parties);
         Assert.Equal(Residents.Kind, party.Kind);
         Assert.True(party.Enlisted);
-        Assert.False(rig.Dining.ResidentsNext);
+        Assert.False(rig.Home.ResidentsNext);
         var household = new HashSet<ulong> { rig.World.LastingIds.GetOrGive(first).Value, rig.World.LastingIds.GetOrGive(second).Value };
         Assert.Subset(household, rig.Members(party).Select(g => g.Who.Value).ToHashSet());
-        Assert.True(rig.Dining.NextGroupAt > rig.World.GameHours);
+        Assert.True(rig.Home.NextGroupAt > rig.World.GameHours);
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public sealed class ResidentTests
         var rig = Open();
         Put(rig, Household(1000), new Vector3(200, 0, 0));
         OutsideCame(rig);
-        rig.Dining.NextGroupAt = rig.World.GameHours + 1;
+        rig.Home.NextGroupAt = rig.World.GameHours + 1;
         rig.Step();
 
         Assert.Empty(rig.Dining.Parties);
@@ -84,7 +84,7 @@ public sealed class ResidentTests
         rig.Step();
 
         Assert.Empty(rig.Dining.Parties);
-        Assert.True(rig.Dining.ResidentsNext);
+        Assert.True(rig.Home.ResidentsNext);
     }
 
     [Fact]
@@ -158,7 +158,7 @@ public sealed class ResidentTests
         Assert.Single(rig.Dining.Parties);
 
         rig.World.Characters.Remove(who);
-        rig.Dining.NextGroupAt = double.PositiveInfinity;
+        rig.Home.NextGroupAt = double.PositiveInfinity;
         rig.Step();
 
         Assert.Empty(rig.Dining.Parties);
@@ -168,8 +168,8 @@ public sealed class ResidentTests
     public void The_residents_turn_is_saved()
     {
         var rig = new DiningRig();
-        rig.Dining.OutsideDay = 7;
-        rig.Dining.ResidentsNext = true;
+        rig.Home.OutsideDay = 7;
+        rig.Home.ResidentsNext = true;
 
         var copy = new Dining(null, default, new Stewards());
         using (var stream = new MemoryStream())
@@ -180,7 +180,7 @@ public sealed class ResidentTests
             copy.Read(reader);
         }
 
-        Assert.Equal((7, true), (copy.OutsideDay, copy.ResidentsNext));
+        Assert.Equal((7, true), (copy.Restaurant(0).OutsideDay, copy.Restaurant(0).ResidentsNext));
     }
 
     [Theory]
@@ -210,8 +210,8 @@ public sealed class ResidentTests
     /// </summary>
     static void OutsideCame(DiningRig rig)
     {
-        rig.Dining.OutsideDay = Dining.Day(rig.World.GameHours);
-        rig.Dining.ResidentsNext = true;
+        rig.Home.OutsideDay = Dining.Day(rig.World.GameHours);
+        rig.Home.ResidentsNext = true;
     }
 
     /// <summary>
