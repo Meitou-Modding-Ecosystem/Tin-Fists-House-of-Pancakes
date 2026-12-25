@@ -84,19 +84,20 @@ public sealed class StewardPosts : IModGoal
     #region Steps
 
     /// <summary>
-    /// The player's characters with a Seat Guests job at a standing Welcome stand and their jobs switch on, each with the first such stand.
+    /// The characters with a Seat Guests job at a standing Welcome stand of their own played faction and their jobs switch on, each with the first
+    /// such stand.
     /// </summary>
     void Find(World world)
     {
         var posts = new Dictionary<CharacterId, string>();
         for (int slot = 0; slot < world.Characters.HighWater; slot++)
         {
-            if (world.Characters.Cold(slot) is not { } cold || cold.Faction != world.Player.Faction || !world.Characters.Next[slot].Alive) continue;
+            if (world.Characters.Cold(slot) is not { } cold || !Played.Faction(world, cold.Faction) || !world.Characters.Next[slot].Alive) continue;
             if ((cold.Orders & CharacterOrders.Jobs) == 0) continue;
 
             var stand = cold.Jobs.Where(job => job.Type == Stewards.Type && job.Site is not null)
                 .Select(job => world.Buildings.Find(job.Site!))
-                .FirstOrDefault(site => site is { Complete: true, Destroyed: false, Record: Ids.WelcomeStand });
+                .FirstOrDefault(site => site is { Complete: true, Destroyed: false, Record: Ids.WelcomeStand } && site.Owner == cold.Faction);
             if (stand is not null) posts[world.Characters.IdOf(slot)] = stand.Id;
         }
 

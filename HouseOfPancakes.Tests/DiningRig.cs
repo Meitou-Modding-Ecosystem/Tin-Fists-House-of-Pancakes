@@ -26,7 +26,16 @@ sealed class DiningRig
     public readonly Dining Dining;
     public readonly Servers Servers;
     public readonly BuildSite Stand;
-    public readonly ServingMenu Menu = new();
+
+    /// <summary>
+    /// The player's restaurant (faction 0).
+    /// </summary>
+    public Restaurant Home => Dining.Restaurant(0);
+
+    /// <summary>
+    /// The player's Serving Menu.
+    /// </summary>
+    public ServingMenu Menu => Home.Menu;
 
     /// <summary>
     /// The recipe keys the guests ordered, in order.
@@ -46,28 +55,31 @@ sealed class DiningRig
     }
 
     /// <summary>
-    /// A finished piece of the player's.
+    /// A finished piece of the player's, or of <paramref name="owner"/>'s.
     /// </summary>
-    public BuildSite Site(string id, string record, Vector3 at)
+    public BuildSite Site(string id, string record, Vector3 at, int owner = 0)
     {
-        var site = new BuildSite { Id = id, Record = record, Materials = [], Position = at, Complete = true, Owner = 0 };
+        var site = new BuildSite { Id = id, Record = record, Materials = [], Position = at, Complete = true, Owner = owner };
         World.Buildings.Add(site);
         return site;
     }
 
     /// <summary>
-    /// An enlisted group of drifters of <paramref name="size"/> for the stand, standing at their spots there or far off.
+    /// An enlisted group of drifters of <paramref name="size"/> for the stand (or <paramref name="at"/>, owned by its owner), standing at their
+    /// spots there or far off.
     /// </summary>
-    public Party Party(int size, bool atStand)
+    public Party Party(int size, bool atStand, BuildSite? at = null)
     {
         int id = Dining.Parties.Count;
-        var party = new Party { Tag = $"test.{id}", Kind = "drifters", Stand = Stand.Id, SentAt = World.GameHours, Enlisted = true };
+        var stand = at ?? Stand;
+        var party = new Party { Tag = $"test.{id}", Kind = "drifters", Stand = stand.Id, SentAt = World.GameHours, Enlisted = true };
+        party.Owner = stand.Owner;
         World.Platoons.Add(new Platoon { Id = id, Origin = 0, TemplateId = "t", Key = (ulong)id, ModTag = party.Tag });
         Dining.Restore(party);
         for (int place = 0; place < size; place++)
         {
-            var at = atStand ? Arrivals.WaitSpot(Stand, place, size) : new Vector3(5000, 0, 5000);
-            var who = Spawn(at);
+            var spot = atStand ? Arrivals.WaitSpot(stand, place, size) : new Vector3(5000, 0, 5000);
+            var who = Spawn(spot);
             Dining.Restore(new Guest { Who = World.LastingIds.GetOrGive(who), Party = party.Tag, Place = place });
         }
 
@@ -75,11 +87,11 @@ sealed class DiningRig
     }
 
     /// <summary>
-    /// A group of <paramref name="size"/> sitting at a table, each ready to order.
+    /// A group of <paramref name="size"/> sitting at a table, each ready to order; sent to the stand, or to <paramref name="stand"/>.
     /// </summary>
-    public Party Seated(int size, BuildSite table)
+    public Party Seated(int size, BuildSite table, BuildSite? stand = null)
     {
-        var party = Party(size, atStand: false);
+        var party = Party(size, atStand: false, stand);
         party.ArrivedAt = World.GameHours;
         party.Table = table.Id;
         party.SeatedAt = World.GameHours;
@@ -144,12 +156,12 @@ sealed class DiningRig
     /// <summary>
     /// The guests' step, with no groups sent for.
     /// </summary>
-    public void Step() => Dining.Step(World, Menu, new PancakesSettings());
+    public void Step() => Dining.Step(World, new PancakesSettings());
 
     /// <summary>
     /// The servers' step.
     /// </summary>
-    public void StepServers() => Servers.Step(World, Menu, new PancakesSettings());
+    public void StepServers() => Servers.Step(World, new PancakesSettings());
 
     /// <summary>
     /// A person standing at a point with permanent jobs, in list order, running none; its slot.

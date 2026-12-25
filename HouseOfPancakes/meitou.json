@@ -1,8 +1,8 @@
 {
   "id": "house.of.pancakes",
-  "version": "0.19.3",
-  "apiVersion": 4,
-  "gameVersion": ">=0.27.0",
+  "version": "0.20.0",
+  "apiVersion": 9,
+  "gameVersion": ">=0.28.0",
   "assemblies": [
     "HouseOfPancakes.dll"
   ],

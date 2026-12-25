@@ -179,7 +179,7 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
     /// <summary>
     /// Each server: a free one picks its next errand; one under way walks on, or does the errand's work once there.
     /// </summary>
-    public void Step(World world, ServingMenu menu, PancakesSettings settings)
+    public void Step(World world, PancakesSettings settings)
     {
         foreach (var (who, duty) in _duty.OrderBy(d => d.Key.Slot).ToList())
         {
@@ -188,7 +188,7 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
             else
             {
                 duty.Job = JobOf(world, slot, duty);
-                StepOne(world, slot, who, duty, table, menu, settings);
+                StepOne(world, slot, who, duty, table, settings);
             }
         }
     }
@@ -197,10 +197,10 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
     /// One server on duty: a free one picks its next errand; one under way walks on, or does the errand's work once there. It talks at a table
     /// or the stove (<see cref="Talk"/>).
     /// </summary>
-    void StepOne(World world, int slot, CharacterId who, Duty duty, BuildSite table, ServingMenu menu, PancakesSettings settings)
+    void StepOne(World world, int slot, CharacterId who, Duty duty, BuildSite table, PancakesSettings settings)
     {
         duty.Errand ??= Next(world, slot, table);
-        if (duty.Errand is { } errand) Run(world, slot, who, duty, errand, menu, settings);
+        if (duty.Errand is { } errand) Run(world, slot, who, duty, errand, settings);
         else Keep(world, slot, duty, Base.FrontOf(table));
 
         Talk(world, slot, duty.Errand);
@@ -243,7 +243,7 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
     /// <summary>
     /// Walks an errand on, and does its work once there; a finished errand frees the server.
     /// </summary>
-    void Run(World world, int slot, CharacterId who, Duty duty, Errand errand, ServingMenu menu, PancakesSettings settings)
+    void Run(World world, int slot, CharacterId who, Duty duty, Errand errand, PancakesSettings settings)
     {
         if (errand.Since < 0)
         {
@@ -258,20 +258,20 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
             Face(world, slot, errand);
         }
 
-        if (Work(world, slot, who, errand, menu, settings) is var next && next != errand) duty.Errand = next;
+        if (Work(world, slot, who, errand, settings) is var next && next != errand) duty.Errand = next;
     }
 
     /// <summary>
     /// Does an errand's work at its stop: the errand again while it is not done, the next errand it leads to, or null when done.
     /// </summary>
-    Errand? Work(World world, int slot, CharacterId who, Errand errand, ServingMenu menu, PancakesSettings settings)
+    Errand? Work(World world, int slot, CharacterId who, Errand errand, PancakesSettings settings)
     {
         var guests = dining();
         switch (errand.Work)
         {
             case ServerWork.Orders:
                 if (guests.PartyOf(errand.Party!) is not { } party) return null;
-                if (!guests.TakeOrders(world, party, errand.Since, menu, settings)) return errand;
+                if (!guests.TakeOrders(world, party, errand.Since, settings)) return errand;
 
                 return StoveCall(world, party);
             case ServerWork.Call:

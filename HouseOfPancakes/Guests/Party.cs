@@ -65,6 +65,11 @@ public sealed class Party
     public required double SentAt { get; init; }
 
     /// <summary>
+    /// The faction whose restaurant the group eats at, which it pays (<see cref="Restaurant.Unclaimed"/> in an old save, until the first step).
+    /// </summary>
+    public int Owner { get; set; } = Restaurant.Unclaimed;
+
+    /// <summary>
     /// Whether its members are guests yet (they are once its platoon loads).
     /// </summary>
     public bool Enlisted { get; set; }

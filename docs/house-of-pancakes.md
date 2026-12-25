@@ -61,7 +61,7 @@ or semicolons. The F10 row "House of Pancakes: sample recipe names (count)" name
 
 The save keeps every recipe seen (cooked, ordered, listed or set on a menu): its name, made the first time and never made again, the player's
 own name, a favourite flag and the tick it was last ordered (`RecipeBook`, saved by `PancakesSystem`). New ingredients in a later load never
-rename a kept recipe.
+rename a kept recipe. In a shared game every clan shares the one book (Multiplayer below).
 
 ## Records
 
@@ -176,9 +176,9 @@ hand every kind still shows the Foodcube's model.
 
 ## Welcome stand
 
-An owned Welcome Stand's panel has a Serving Menu button. Its window (`Kitchen/WelcomeWindow.cs`) sets the save's one Serving Menu
-(`Kitchen/ServingMenu.cs`, saved with the recipe book). The window is 1560 by 680 pixels, narrower or shorter where the screen lacks room
-(20 pixels kept from its sides and bottom); the right column takes the width gained or lost.
+An owned Welcome Stand's panel has a Serving Menu button. Its window (`Kitchen/WelcomeWindow.cs`) sets the Serving Menu of its owner's
+restaurant (`Kitchen/ServingMenu.cs`, one per faction, saved with the guests: Multiplayer below). The window is 1560 by 680 pixels,
+narrower or shorter where the screen lacks room (20 pixels kept from its sides and bottom); the right column takes the width gained or lost.
 
 - Top: the opening hours (open all day until changed; hours that pass midnight wrap round), the largest group let in (2 to 6, at first 6) and
   the groups a day (0 to 12, at first 4).
@@ -200,16 +200,16 @@ An owned Welcome Stand's panel has a Serving Menu button. Its window (`Kitchen/W
 
 A table seats 2, 4 or 6 (`Guests/Seating.cs`). It works as the game's tables (function 16, BF_TABLE), so a Stool, Old Stool, Sitting Box or
 Sitting Pillow near it turns its sitter towards it (engine docs/game/ai-tasks.md "Seat facing"). Its seats go evenly round it from its front, each 4 units past its edge as the game's footprint
-measures it (10 units from its centre where there is no measure), the sitter facing the table. A group sits at one table: among the player's
-tables within 100 m of the stand that no group holds and that seat it, the one with the fewest seats, then the nearest.
+measures it (10 units from its centre where there is no measure), the sitter facing the table. A group sits at one table: among the stand
+owner's tables within 100 m of the stand that no group holds and that seat it, the one with the fewest seats, then the nearest.
 
 ## Guests
 
 Guest groups (`Guests/Dining.cs`) are the kinds Bathhouse sends: drifters, traders, bounty hunters and Shek, whichever are at peace with the
-player. Until the reputation milestone every kind may come.
+restaurant's owner. Until the reputation milestone every kind may come.
 
-- A group sets out when the restaurant is open, the menu holds at least 2 dishes, a Welcome stand has a dining table within 100 m, no pause is on, fewer
-  than *Most guest groups at once* (setting, 2) are out, and the open hours shared by the stand's groups a day have passed since the last
+- A group sets out when the restaurant is open, the menu holds at least 2 dishes, a Welcome stand of the restaurant's owner has one of the
+  owner's dining tables within 100 m, no pause is on, fewer than *Most guest groups at once* (setting, 2) of that restaurant's are out, and the open hours shared by the stand's groups a day have passed since the last
   (4 a day open all day: one every 6 hours).
 - Its size is rolled from 2 up to the menu's largest group and the stand's largest table. It spawns 80 to 150 m away as a held platoon and walks
   to the stand, where its people wait side by side 4 m in front of it.
@@ -217,7 +217,7 @@ player. Until the reputation milestone every kind may come.
 - A group still unserved 4 hours after it arrived leaves hungry, and no group comes for 3 days.
 - Seated guests sit on the restaurant's seats round their table, one each in place order, through the engine's own sitting
   (`ProductionSystem.SitOn`: they walk there, sit facing the table and play the chair's clip). A table's chairs (`Guests/Chairs.cs`) are the
-  player's finished Restaurant Stools, Sitting Boxes and Benches within 15 units of its edge (25 from its centre where there is no measure)
+  table owner's finished Restaurant Stools, Sitting Boxes and Benches within 15 units of its edge (25 from its centre where there is no measure)
   whose nearest table is this one; the game's own seats are left to idle sitters. Each restaurant seat is closed to the public
   (`Chairs.KeepPrivate`), so the game's sitting around (275) never takes it; a guest's sit order does not ask. Inside an open house this holds
   from MeitouClientSandbox PR 275 on (once upstream releases it); an older Meitou goes by the house's flag there. A chair another guest holds, or one the game would not seat it on (taken, shut off), is skipped. A guest with no chair
@@ -226,7 +226,7 @@ player. Until the reputation milestone every kind may come.
   the floor instead. The chair is saved; after a load the guest is seated on it again.
 - A guest's status box says what it waits for and the hours before its group leaves. The stand's
   panel shows how many wait to be seated and any pause; a table's shows the group seated there.
-- Debug row "send guests (kind)" sends a group now, whatever the hours and pacing.
+- Debug row "send guests (kind)" sends a group to the host's restaurant now, whatever the hours and pacing.
 - A group leaves once every guest has paid. One leaving hungry (above) still pays for the dishes eaten; a group where nobody is left unserved
   never leaves hungry.
 
@@ -270,8 +270,8 @@ table (`Guests/Posts.cs`); one with other jobs gets on with them and comes back 
 
 ## Squad meals
 
-An owned dining table's panel has an Eat here button (`Guests/Meals.cs`). The player's selected living people who are not at a meal already sit
-down there, as many as the table seats, while no guest group holds it:
+An owned dining table's panel has an Eat here button (`Guests/Meals.cs`). The presser's selected living people of the table's owner who are not
+at a meal already sit down there, as many as the table seats, while no guest group holds it:
 
 - Each needs a dish: the first it carries, else one in the base's serving tables, then its stoves, beyond the number guests have ordered of that recipe. One without
   is left out and the player is told.
@@ -363,6 +363,28 @@ no Kenshi Animations. The data phase adds an ANIMATION_FILE (`94-`) naming them 
 `items/races/`), and an ANIMATION record per clip (`93-`, category 0 with no idle flag or move speed, so no idle or walk picks it). A server
 holds the clip through `CharacterCold.ModClip`, set at each step it talks and cleared when it stops. Only races loaded before the mod get the
 clips: it goes below Kenshi Races and its race packs in the mod list, or their servers talk standing still.
+
+## Multiplayer
+
+In a shared game every clan runs a restaurant of its own, as Bathhouse does (`Guests/Restaurant.cs`, `Played.cs`):
+
+- Per faction: the Serving Menu (ingredients, dishes, opening hours, largest group, groups a day) and the pacing (next group, pause after a
+  group left hungry, the residents' turn). Each group is sent to a Welcome stand of the restaurant's owner, seated at the owner's tables and
+  chairs, served by the owner's people, and pays the owner; its notices go to the owner only. Cooks make only the orders of their stove
+  owner's guests, servers serve only their table owner's.
+- Shared: the recipe book (names come from the save's seed, so a grid has one name for everyone; a player's own name and the favourite star
+  are shared too) and the stoves' bills (each kept by its stove, so only its owner changes it).
+- Save version 9 keeps a restaurant per faction and each group's owner. An older save's one restaurant and its groups go to the host's faction
+  at the first step.
+- Commands (`Network/Commands.cs`): every button sends a registered command with a codec and a server check. Bills, Eat here and the pieces'
+  jobs need a piece of the sender's faction; Eat here sits down the sender's selection, read on the server. The Serving Menu's buttons change
+  the sender's own restaurant; the recipe book's take any player; the debug row only the host.
+- The pieces' right-click jobs (Work as: Cook, Seat Guests, Serve Tables) send the mod's own command (`Network/OfferedJobs.cs`), as the game's
+  order naming a mod's job type is refused from a joined player until MeitouClient fork PR 285 is released.
+- View (`Network/KitchenViewCodec.cs`, snapshot extra `view`): the kitchen's view is sent with each snapshot (`Network/ViewSource.cs`) and every
+  window, panel, bar, label and plate reads it (`KitchenFeed`), never the mod's system, which does not run on a joined player's game. Each
+  viewer's windows show its own faction's Serving Menu.
+- Needs Meitou 0.28.0 (`apiVersion` 9): the first release with `RegisterCommand`, `RegisterSnapshotExtra` and `WorldSnapshot.Viewer`.
 
 ## Design
 

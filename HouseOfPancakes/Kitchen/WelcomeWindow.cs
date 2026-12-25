@@ -13,7 +13,7 @@ namespace HouseOfPancakes.Kitchen;
 /// panel: every ingredient on the left with its count in the base and an approve switch, the 3x3 grid in the middle (right click marks an empty
 /// cell X) with Check Recipes, the found recipes on the right with a menu switch, the menu's dishes along the bottom and the opening hours.
 /// </summary>
-public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimCommand> enqueue, Func<long> tick) : IUiExtension
+public sealed class WelcomeWindow(Func<IKitchenScreen?> system, Action<SimCommand> enqueue, Func<long> tick) : IUiExtension
 {
     #region Layout
 
@@ -353,7 +353,7 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     /// <summary>
     /// Every ingredient (or those in the base), with its count in the base and its approve switch; the name drags onto the grid.
     /// </summary>
-    void Ingredients(UiNode window, PancakesSystem kitchen, float height)
+    void Ingredients(UiNode window, IKitchenScreen kitchen, float height)
     {
         float top = Margin + UiParts.Line + Gap;
         var stock = _stand is { } stand ? kitchen.View.Stock.GetValueOrDefault(stand) : null;
@@ -377,7 +377,7 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     /// <summary>
     /// The grid and Check Recipes.
     /// </summary>
-    void Centre(UiNode window, PancakesSystem kitchen)
+    void Centre(UiNode window, IKitchenScreen kitchen)
     {
         float left = Margin + ListWidth + 2 * Margin;
         float width = CentreWidth;
@@ -398,7 +398,7 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     /// The found recipes: each loads into the grid. A name too long for its bar is cut, the whole of it in the bar's tooltip, and sits at the
     /// bar's left.
     /// </summary>
-    void Results(UiNode window, PancakesSystem kitchen, float height)
+    void Results(UiNode window, IKitchenScreen kitchen, float height)
     {
         var (left, width) = ResultsColumn();
         float top = Margin + UiParts.Line + Gap;
@@ -425,7 +425,7 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     /// <summary>
     /// The menu's dishes along the bottom: name, ingredients in three rows and a button to take it off.
     /// </summary>
-    void MenuStrip(UiNode window, PancakesSystem kitchen)
+    void MenuStrip(UiNode window, IKitchenScreen kitchen)
     {
         float top = _height - Margin - MenuHeight;
         float width = (_width - 2 * Margin - (ServingMenu.MaxDishes - 1) * Gap) / ServingMenu.MaxDishes;
@@ -443,7 +443,7 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     /// <summary>
     /// One menu dish's box.
     /// </summary>
-    void FillDish(UiNode box, PancakesSystem kitchen, string key, float width)
+    void FillDish(UiNode box, IKitchenScreen kitchen, string key, float width)
     {
         var grid = RecipeGrid.FromKey(key);
         float inner = width - 2 * Gap;
@@ -460,7 +460,7 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     /// <summary>
     /// A cell's ingredient in a few letters, "." for an empty cell.
     /// </summary>
-    static string Short(PancakesSystem kitchen, string? id) =>
+    static string Short(IKitchenScreen kitchen, string? id) =>
         id is { Length: > 0 } ? UiParts.Cut(kitchen.Catalogue.Find(id)?.Name ?? id, 9) : ".";
 
     /// <summary>
@@ -485,7 +485,7 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     /// The grid's menu button, beside the grid: adds the grid's dish to the menu or takes it off. Off while the grid is empty, holds an
     /// ingredient that is not approved, the menu is full or already holds a dish of its shape: a short reason under it, the whole in tooltips.
     /// </summary>
-    void MenuButton(UiNode window, PancakesSystem kitchen, float left, float top)
+    void MenuButton(UiNode window, IKitchenScreen kitchen, float left, float top)
     {
         var grid = _grid.Editor.Grid;
         string key = grid.IsEmpty ? "" : grid.Key;
@@ -510,7 +510,7 @@ public sealed class WelcomeWindow(Func<PancakesSystem?> system, Action<SimComman
     /// <summary>
     /// Why the grid's dish can't go on the menu, in a few words and in whole, or null when it can.
     /// </summary>
-    static (string Short, string Whole)? AddRefusal(PancakesSystem kitchen, RecipeGrid grid)
+    static (string Short, string Whole)? AddRefusal(IKitchenScreen kitchen, RecipeGrid grid)
     {
         var menu = kitchen.View.Menu;
         if (grid.IsEmpty) return ("Grid is empty", "Put a dish in the grid first.");

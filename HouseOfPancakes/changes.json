@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.20.0",
+    "lines": [
+      "Multiplayer: every clan runs a restaurant of its own, with its own Serving Menu, opening hours and guests who pay that clan. Joined players can use every window and button."
+    ]
+  },
+  {
     "version": "0.19.3",
     "lines": [
       "Stewards and servers carry on with what they were doing when you move or remove other jobs in their list."

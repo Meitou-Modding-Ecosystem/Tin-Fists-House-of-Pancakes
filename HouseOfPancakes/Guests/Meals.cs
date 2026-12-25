@@ -107,7 +107,7 @@ public sealed class Meals(Dining dining, Func<string, string> nameOf, RngPurpose
     #region Starting a meal
 
     /// <summary>
-    /// The Eat here button: of <paramref name="ids"/>, the player's living characters not already at a meal or a guest sit down at the table,
+    /// The Eat here button: of <paramref name="ids"/>, the table owner's living characters not already at a meal or a guest sit down at the table,
     /// as many as it has seats free and dishes to eat. The player is told when nobody was selected, guests hold the table, or dishes ran short.
     /// </summary>
     public void Ask(World world, string tableId, IReadOnlyList<CharacterId> ids)
@@ -115,13 +115,13 @@ public sealed class Meals(Dining dining, Func<string, string> nameOf, RngPurpose
         if (world.Buildings.Find(tableId) is not { } table || !Seating.IsTable(world, table)) return;
         if (ids.Count == 0)
         {
-            world.Post("Select your people first, then press Eat here.");
+            Played.Post(world, table.Owner, "Select your people first, then press Eat here.");
             return;
         }
 
         if (dining.Parties.Any(p => p.Table == table.Id))
         {
-            world.Post("Guests are eating at that table.");
+            Played.Post(world, table.Owner, "Guests are eating at that table.");
             return;
         }
 
@@ -129,7 +129,9 @@ public sealed class Meals(Dining dining, Func<string, string> nameOf, RngPurpose
         GiveChairs(world, table, seated);
         GiveSpots(world, table, seated);
         Present(world);
-        if (hungry > 0) world.Post(hungry == 1 ? "There is no dish for one of them." : $"There are no dishes for {hungry} of them.");
+        if (hungry == 0) return;
+
+        Played.Post(world, table.Owner, hungry == 1 ? "There is no dish for one of them." : $"There are no dishes for {hungry} of them.");
     }
 
     /// <summary>
@@ -144,7 +146,7 @@ public sealed class Meals(Dining dining, Func<string, string> nameOf, RngPurpose
         foreach (var id in ids)
         {
             if (seated.Count >= free) break;
-            if (!world.Characters.TryResolveNext(id, out int slot) || !MayDine(world, slot, id)) continue;
+            if (!world.Characters.TryResolveNext(id, out int slot) || !MayDine(world, slot, id, table.Owner)) continue;
 
             var cold = world.Characters.Cold(slot)!;
             if (OwnDish(cold) is null && spare-- <= 0)
@@ -162,11 +164,12 @@ public sealed class Meals(Dining dining, Func<string, string> nameOf, RngPurpose
     }
 
     /// <summary>
-    /// Whether a character may sit down to a meal: the player's, alive, not at a meal already and not a guest.
+    /// Whether a character may sit down to a meal at a table of <paramref name="owner"/>'s: one of that faction's, alive, not at a meal already and
+    /// not a guest.
     /// </summary>
-    bool MayDine(World world, int slot, CharacterId id)
+    bool MayDine(World world, int slot, CharacterId id, int owner)
     {
-        if (world.Characters.Cold(slot) is not { } cold || cold.Faction != world.Player.Faction || !world.Characters.Next[slot].Alive) return false;
+        if (world.Characters.Cold(slot) is not { } cold || cold.Faction != owner || !world.Characters.Next[slot].Alive) return false;
 
         return !_present.ContainsKey(id) && dining.GuestOf(id) is null;
     }
@@ -288,7 +291,7 @@ public sealed class Meals(Dining dining, Func<string, string> nameOf, RngPurpose
         var meal = MealOf(world, cold, table);
         if (meal.Dish is null)
         {
-            world.Post($"{cold.Name} found no dish to eat.");
+            Played.Post(world, cold.Faction, $"{cold.Name} found no dish to eat.");
             Leave(world, diner);
             return;
         }
@@ -380,7 +383,7 @@ public sealed class Meals(Dining dining, Func<string, string> nameOf, RngPurpose
     /// </summary>
     IEnumerable<(Inventory Store, ItemInstance Dish)> Spare(World world, BuildSite table)
     {
-        var wanted = dining.Wanted().ToDictionary(w => w.Key, w => w.Count, StringComparer.Ordinal);
+        var wanted = dining.Wanted(table.Owner).ToDictionary(w => w.Key, w => w.Count, StringComparer.Ordinal);
         var servers = Base.PiecesOf(world, table)
             .Where(p => Base.HoldsDishes(p.Record))
             .OrderBy(p => !Base.IsServingTable(p.Record))

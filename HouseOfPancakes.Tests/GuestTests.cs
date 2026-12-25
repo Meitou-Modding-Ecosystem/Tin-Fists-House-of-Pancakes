@@ -171,7 +171,7 @@ public sealed class GuestTests
         rig.Step();
 
         Assert.All(rig.Dining.Guests, g => Assert.Equal(GuestPhase.Done, g.Phase));
-        Assert.Equal(rig.World.GameHours + Dining.PauseHours, rig.Dining.PausedUntil, 6);
+        Assert.Equal(rig.World.GameHours + Dining.PauseHours, rig.Home.PausedUntil, 6);
         Assert.Contains(rig.Dining.Rows(rig.World)[rig.Stand.Id], r => r.Name == "No guests for");
     }
 
@@ -183,7 +183,7 @@ public sealed class GuestTests
         party.ArrivedAt = 2;
         party.Table = "two";
         party.SeatedAt = 3.5;
-        rig.Dining.PausedUntil = 80;
+        rig.Home.PausedUntil = 80;
         rig.Dining.Serial = 4;
 
         var copy = new Dining(null, default, new Stewards());
@@ -199,7 +199,7 @@ public sealed class GuestTests
         Assert.Equal((party.Tag, party.Kind, party.Stand, party.ArrivedAt, party.Table, party.SeatedAt),
             (read.Tag, read.Kind, read.Stand, read.ArrivedAt, read.Table, read.SeatedAt));
         Assert.Equal(3, copy.Guests.Count);
-        Assert.Equal((80.0, 4), (copy.PausedUntil, copy.Serial));
+        Assert.Equal((80.0, 4), (copy.Restaurant(0).PausedUntil, copy.Serial));
     }
 
     [Fact]

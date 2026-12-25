@@ -32,7 +32,7 @@ public static class Chairs
     public static ProductionSystem? Production(World world) => world.Systems.OfType<ProductionSystem>().FirstOrDefault();
 
     /// <summary>
-    /// A table's chairs, going round it from its front (as its floor seats do), then by id; none without a production system.
+    /// A table's chairs of its owner's, going round it from its front (as its floor seats do), then by id; none without a production system.
     /// </summary>
     public static IReadOnlyList<BuildSite> Round(World world, BuildSite table)
     {
@@ -41,17 +41,17 @@ public static class Chairs
         return
         [
             .. world.Buildings.All
-                .Where(c => IsChair(world, production, c) && Beside(production, table, c) && Faces(world, production, c, table))
+                .Where(c => c.Owner == table.Owner && IsChair(production, c) && Beside(production, table, c) && Faces(world, production, c, table))
                 .OrderBy(c => AngleFrom(table, c.Position))
                 .ThenBy(c => c.Id, StringComparer.Ordinal),
         ];
     }
 
     /// <summary>
-    /// Whether a piece is a finished restaurant seat of the player's that the game seats characters on.
+    /// Whether a piece is a finished restaurant seat that the game seats characters on.
     /// </summary>
-    static bool IsChair(World world, ProductionSystem production, BuildSite site) =>
-        site.Complete && !site.Destroyed && site.Owner == world.Player.Faction && DiningRecords.SeatIds.Contains(site.Record)
+    static bool IsChair(ProductionSystem production, BuildSite site) =>
+        site.Complete && !site.Destroyed && DiningRecords.SeatIds.Contains(site.Record)
         && production.Data(site.Record) is { Function: TownBuildings.ChairFunction };
 
     /// <summary>
