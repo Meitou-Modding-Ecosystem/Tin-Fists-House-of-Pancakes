@@ -195,6 +195,7 @@ narrower or shorter where the screen lacks room (20 pixels kept from its sides a
   small grid of starch, food and liquid cells, with its rule and the words its dishes are named with. Tips, beside it, opens a help with the
   menu's rules and every quality number of Bills and Value below (`Kitchen/TipGuide.cs`, read from the rules' own constants).
 - Bottom: the menu's dishes (at least 2 for guests to come, at most 6), each with its ingredients in three rows and a Take off button.
+- Performance, after the title, opens the Restaurant performance window (Performance below).
 
 ## Dining tables
 
@@ -316,6 +317,21 @@ it loads, and every building unlocked by a research project named "Interior Deco
 Universal Wasteland Expansion's 70 potted houseplants. The list is read when the mod loads, so nothing counts without UWE. Bathhouse counts
 the same research's unlocks.
 
+## Performance
+
+Each restaurant keeps a history (`Guests/History.cs`, saved with it): for each of the last 30 game days (a game day is 24 game hours), the
+groups that paid and left, the groups that left hungry, the meals paid for, the cats they brought (a resident's as much as its purse held) and
+the sum of the meals' satisfaction. A meal's satisfaction is its recipe's quality plus its service's, the percent its tip adds (Bills above).
+Older days are dropped.
+
+The Serving Menu's Performance button opens the Restaurant performance window (`Kitchen/PerformanceWindow.cs`, 900 by 640 pixels, less on a
+smaller screen), which shows the viewer's own restaurant. Its History tab, the only tab so far:
+
+- The last 30 days' totals: cats, meals, groups served, groups left hungry and the average satisfaction.
+- A row a day, newest first, from today back 30 days (not before the world's first day): the day ("Today", "Yesterday", else "Day N" with
+  the first day 1), groups, left hungry, meals, income, the average satisfaction as a signed whole percent ("none" without meals) and a bar
+  of the income against the best of the 30 days.
+
 ## Value
 
 | What | Rule |
@@ -368,13 +384,13 @@ clips: it goes below Kenshi Races and its race packs in the mod list, or their s
 
 In a shared game every clan runs a restaurant of its own, as Bathhouse does (`Guests/Restaurant.cs`, `Played.cs`):
 
-- Per faction: the Serving Menu (ingredients, dishes, opening hours, largest group, groups a day) and the pacing (next group, pause after a
-  group left hungry, the residents' turn). Each group is sent to a Welcome stand of the restaurant's owner, seated at the owner's tables and
+- Per faction: the Serving Menu (ingredients, dishes, opening hours, largest group, groups a day), the history (Performance above) and the
+  pacing (next group, pause after a group left hungry, the residents' turn). Each group is sent to a Welcome stand of the restaurant's owner, seated at the owner's tables and
   chairs, served by the owner's people, and pays the owner; its notices go to the owner only. Cooks make only the orders of their stove
   owner's guests, servers serve only their table owner's.
 - Shared: the recipe book (names come from the save's seed, so a grid has one name for everyone; a player's own name and the favourite star
   are shared too) and the stoves' bills (each kept by its stove, so only its owner changes it).
-- Save version 9 keeps a restaurant per faction and each group's owner. An older save's one restaurant and its groups go to the host's faction
+- Save version 9 keeps a restaurant per faction and each group's owner; 10 adds each restaurant's history. An older save's one restaurant and its groups go to the host's faction
   at the first step.
 - Commands (`Network/Commands.cs`): every button sends a registered command with a codec and a server check. Bills, Eat here and the pieces'
   jobs need a piece of the sender's faction; Eat here sits down the sender's selection, read on the server. The Serving Menu's buttons change

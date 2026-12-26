@@ -73,7 +73,9 @@ public sealed class HouseOfPancakesMod : IMod, IModDataPhase
         context.AddGoalType(StewardPosts.Row, "House of Pancakes: keeping the restaurant's post");
         var feed = Network(context, catalogue);
         context.AddUi(new StoveWindow(() => feed.Shown, context.Enqueue, () => context.Tick));
-        context.AddUi(new WelcomeWindow(() => feed.Shown, context.Enqueue, () => context.Tick));
+        var performance = new PerformanceWindow(() => feed.Shown);
+        context.AddUi(performance);
+        context.AddUi(new WelcomeWindow(() => feed.Shown, context.Enqueue, () => context.Tick, performance.Open));
         context.AddUi(new DishTooltip(() => feed.Shown));
         context.AddUi(new GuestPanels(() => feed.Shown));
         context.AddFrame(new PlateDrawing(() => feed.Shown, context.Meshes).Frame);

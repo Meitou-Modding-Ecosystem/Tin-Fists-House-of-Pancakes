@@ -40,6 +40,11 @@ public sealed class Restaurant
     public bool ResidentsNext { get; set; }
 
     /// <summary>
+    /// The groups, meals, cats and satisfaction of the last game days (written apart).
+    /// </summary>
+    public History History { get; } = new();
+
+    /// <summary>
     /// Writes the pacing (the menu is written apart).
     /// </summary>
     public void WritePacing(BinaryWriter writer)
@@ -69,5 +74,6 @@ public sealed class Restaurant
         Menu.Hash(ref hasher);
         hasher.Add(OutsideDay);
         hasher.Add(ResidentsNext);
+        History.Hash(ref hasher);
     }
 }

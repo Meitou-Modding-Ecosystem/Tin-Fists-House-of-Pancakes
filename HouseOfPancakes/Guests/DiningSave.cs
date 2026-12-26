@@ -5,14 +5,14 @@ namespace HouseOfPancakes.Guests;
 /// <summary>
 /// The guests in a save: the pacing, then each group and each guest. Format 1 (save 3) held who sat where; 2 (save 4) adds the orders; 3 (save 5)
 /// the chair or floor seat each guest sits on; 4 (save 8) the residents' turn; 5 (save 9) a restaurant per faction, its Serving Menu and pacing,
-/// and each group's owner.
+/// and each group's owner; 6 (save 10) each restaurant's history.
 /// </summary>
 public static class DiningSave
 {
     /// <summary>
     /// The newest format.
     /// </summary>
-    public const int Version = 5;
+    public const int Version = 6;
 
     /// <summary>
     /// Writes the restaurants, the groups and the guests.
@@ -25,6 +25,7 @@ public static class DiningSave
             writer.Write(faction);
             restaurant.Menu.Write(writer);
             restaurant.WritePacing(writer);
+            restaurant.History.Write(writer);
         }
 
         writer.Write(dining.Serial);
@@ -43,7 +44,7 @@ public static class DiningSave
     {
         if (version >= 5)
         {
-            ReadCurrent(reader, dining);
+            ReadCurrent(reader, dining, version);
             return;
         }
 
@@ -58,9 +59,9 @@ public static class DiningSave
     }
 
     /// <summary>
-    /// Reads format 5: each restaurant, then the groups and the guests.
+    /// Reads format 5 or later: each restaurant (from 6 with its history), then the groups and the guests.
     /// </summary>
-    static void ReadCurrent(BinaryReader reader, Dining dining)
+    static void ReadCurrent(BinaryReader reader, Dining dining, int version)
     {
         int restaurants = reader.ReadInt32();
         for (int i = 0; i < restaurants; i++)
@@ -68,9 +69,10 @@ public static class DiningSave
             var restaurant = dining.Restaurant(reader.ReadInt32());
             restaurant.Menu.Read(reader);
             restaurant.ReadPacing(reader);
+            if (version >= 6) restaurant.History.Read(reader);
         }
 
-        ReadGroups(reader, dining, Version);
+        ReadGroups(reader, dining, version);
     }
 
     /// <summary>

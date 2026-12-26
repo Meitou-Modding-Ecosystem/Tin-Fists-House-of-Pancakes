@@ -11,9 +11,11 @@ namespace HouseOfPancakes.Kitchen;
 /// <summary>
 /// The Welcome stand's Serving Menu window (docs/house-of-pancakes.md "Welcome stand"), opened by the Serving Menu button on an owned stand's
 /// panel: every ingredient on the left with its count in the base and an approve switch, the 3x3 grid in the middle (right click marks an empty
-/// cell X) with Check Recipes, the found recipes on the right with a menu switch, the menu's dishes along the bottom and the opening hours.
+/// cell X) with Check Recipes, the found recipes on the right with a menu switch, the menu's dishes along the bottom and the opening hours. Its
+/// Performance button opens the Restaurant performance window (<paramref name="performance"/>; no button without it).
 /// </summary>
-public sealed class WelcomeWindow(Func<IKitchenScreen?> system, Action<SimCommand> enqueue, Func<long> tick) : IUiExtension
+public sealed class WelcomeWindow(Func<IKitchenScreen?> system, Action<SimCommand> enqueue, Func<long> tick, Action? performance = null)
+    : IUiExtension
 {
     #region Layout
 
@@ -42,6 +44,16 @@ public sealed class WelcomeWindow(Func<IKitchenScreen?> system, Action<SimComman
     /// The Dish shapes button's width.
     /// </summary>
     const float ShapesButton = 100;
+
+    /// <summary>
+    /// The title's width and the Performance button's after it, both before the hours row (<see cref="HoursLeft"/>).
+    /// </summary>
+    const float TitleWidth = 150, PerformanceButton = 110;
+
+    /// <summary>
+    /// Where the hours row starts, after the title and the Performance button.
+    /// </summary>
+    const float HoursLeft = 320;
 
     /// <summary>
     /// The width of the grid's menu button, in the room beside the grid.
@@ -131,7 +143,7 @@ public sealed class WelcomeWindow(Func<IKitchenScreen?> system, Action<SimComman
     /// The registered action keys.
     /// </summary>
     sealed record Keys(string Close, string InBase, string Approve, string Count, string Check, string Offer, string Hours, string Shapes, string Tips,
-        string Clear);
+        string Clear, string Performance);
 
     /// <inheritdoc />
     public string Id => HouseOfPancakesMod.Id + ".welcome";
@@ -167,7 +179,8 @@ public sealed class WelcomeWindow(Func<IKitchenScreen?> system, Action<SimComman
             registration.RegisterAction("welcome-hours", Hours),
             registration.RegisterAction("welcome-shapes", _ => (_shapes, _tips) = (!_shapes, false)),
             registration.RegisterAction("welcome-tips", _ => (_tips, _shapes) = (!_tips, false)),
-            registration.RegisterAction("welcome-clear", _ => _grid.Editor.ClearAll()));
+            registration.RegisterAction("welcome-clear", _ => _grid.Editor.ClearAll()),
+            registration.RegisterAction("welcome-performance", _ => performance?.Invoke()));
 
         registration.AddBuildingActions(Lines);
         string control = registration.RegisterControl("welcome", Window);
@@ -288,8 +301,11 @@ public sealed class WelcomeWindow(Func<IKitchenScreen?> system, Action<SimComman
         _height = Fit(frame?.Viewport.Height ?? 0, Tall, Top + Edge);
         var placement = new UiPlacement(_width, _height, Left: new UiLength(-_width / 2, 0.5f), Top: Top);
         var window = new UiNode(_parts.Node) { Placement = placement, Style = _parts.Styles.Window };
-        window.Children.Add(_parts.Text("Serving Menu", _parts.Styles.Title, Margin, Margin, 300));
+        window.Children.Add(_parts.Text("Serving Menu", _parts.Styles.Title, Margin, Margin, TitleWidth));
         window.Children.Add(_parts.Press("Close", _keys.Close, "", _width - Margin - 80, Margin, 80));
+        if (performance is not null)
+            window.Children.Add(_parts.Press("Performance", _keys.Performance, "", Margin + TitleWidth + Gap, Margin, PerformanceButton,
+                tooltip: "Guest satisfaction and the restaurant's income."));
         HoursRow(window, kitchen.View.Menu);
 
         float listHeight = _height - 2 * Margin - 2 * (UiParts.Line + Gap) - MenuHeight - Gap;
@@ -323,7 +339,7 @@ public sealed class WelcomeWindow(Func<IKitchenScreen?> system, Action<SimComman
     /// </summary>
     void HoursRow(UiNode window, MenuView menu)
     {
-        float left = 320;
+        float left = HoursLeft;
         bool allDay = menu.OpensAt == menu.ClosesAt % ServingMenu.DayHours;
         string text = allDay ? "Open all day" : $"Open {menu.OpensAt}:00 to {menu.ClosesAt}:00";
         window.Children.Add(_parts.Text(text, _parts.Styles.Text, left, Margin, 150));

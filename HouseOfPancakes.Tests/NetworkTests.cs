@@ -184,9 +184,9 @@ public sealed class NetworkTests
         var clanStand = rig.Site("clan-stand", Ids.WelcomeStand, new Vector3(5000, 0, 0), Clan);
         var hostParty = rig.Seated(2, rig.Site("host-table", Ids.Table2, new Vector3(100, 0, 0)));
         var clanParty = rig.Seated(1, rig.Site("clan-table", Ids.Table2, new Vector3(5100, 0, 0), Clan), clanStand);
-        Eat(rig, rig.Members(hostParty)[0], Pancake);
-        Eat(rig, rig.Members(hostParty)[1], Stew);
-        Eat(rig, rig.Members(clanParty)[0], Stew);
+        rig.Eat(rig.Members(hostParty)[0], Pancake);
+        rig.Eat(rig.Members(hostParty)[1], Stew);
+        rig.Eat(rig.Members(clanParty)[0], Stew);
         rig.Step();
 
         rig.Dining.Settle(rig.World, hostParty);
@@ -303,6 +303,9 @@ public sealed class NetworkTests
         Assert.Equal(view.CookLines, read.CookLines);
         Assert.Equal(view.Plates, read.Plates);
         Assert.Equal(view.TableBills, read.TableBills);
+        Assert.Equal(view.History.Days, read.History.Days);
+        Assert.Equal(view.HistoryOf(Clan).Days, read.HistoryOf(Clan).Days);
+        Assert.Equal(12, read.HistoryOf(Clan).Today);
     }
 
     [Fact]
@@ -315,6 +318,7 @@ public sealed class NetworkTests
         Assert.True(feed.Running);
         Assert.Same(feed, feed.Shown);
         Assert.Equal([Stew.Key], feed.View.Menu.Dishes);
+        Assert.Equal(90, Assert.Single(feed.View.History.Days).Income);
         Assert.Equal(view.Recipes, feed.View.Recipes);
 
         feed.Take(new WorldSnapshot(1, []) { Extras = [view], Viewer = new SeatView { Faction = HostFaction } });
@@ -322,6 +326,8 @@ public sealed class NetworkTests
 
         feed.Take(new WorldSnapshot(1, []) { Extras = [view], Viewer = new SeatView { Faction = 7 } });
         Assert.Empty(feed.View.Menu.Dishes);
+        Assert.Empty(feed.View.History.Days);
+        Assert.Equal(12, feed.View.History.Today);
 
         feed.Take(new WorldSnapshot(1, []) { Extras = [view] });
         Assert.Equal([Pancake.Key], feed.View.Menu.Dishes);
@@ -357,6 +363,10 @@ public sealed class NetworkTests
             CookLines = ImmutableDictionary<string, string>.Empty.Add("stove", "Cooking Morning Toast"),
             Plates = [new Plate(Pancake.Key, "look", Matrix4x4.CreateTranslation(1, 2, 3))],
             TableBills = [new TableBill(new Vector3(4, 5, 6), 90)],
+            Histories = ImmutableSortedDictionary<int, HistoryView>.Empty
+                .Add(HostFaction, new HistoryView(12, [new HistoryDay(11, 2, 1, 5, 400, 120)]))
+                .Add(Clan, new HistoryView(12, [new HistoryDay(12, 1, 0, 2, 90, -10)])),
+            History = new HistoryView(12, [new HistoryDay(11, 2, 1, 5, 400, 120)]),
             Tick = 300,
         };
     }
@@ -413,13 +423,6 @@ public sealed class NetworkTests
     /// </summary>
     static long Bill(RecipeGrid grid) =>
         Bills.Bill(DishValue.Worth(grid, Catalogue), DishValue.Quality(grid, Catalogue), new Bills.Service(0, Fresh: true, Decorations: 0, WaitedLong: false));
-
-    static void Eat(DiningRig rig, Guest guest, RecipeGrid grid)
-    {
-        DiningRig.Order(guest, grid.Key, rig.World.GameHours);
-        Assert.True(rig.Dining.Serve(rig.World, guest.Who.Value, DiningRig.Dish(grid, rig.World.GameHours)));
-        guest.EatenAt = rig.World.Tick;
-    }
 
     /// <summary>
     /// A person of <paramref name="faction"/>'s, hungry and carrying a dish, 50 m from the rig's tables.
