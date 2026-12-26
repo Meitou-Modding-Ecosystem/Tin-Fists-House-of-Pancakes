@@ -578,6 +578,7 @@ public sealed class Dining(
         if (Members(party).FirstOrDefault(Unserved) is { } speaker) Say(world, speaker, GuestLines.Leaving);
         foreach (var guest in Members(party)) Done(world, guest);
 
+        RestaurantOf(party).History.Group(Day(world.GameHours), hungry: true);
         RestaurantOf(party).PausedUntil = world.GameHours + PauseHours;
         string left = $"{KindName(party)} left the restaurant hungry after {GiveUp:0} hours. No guests will come for {PauseHours / 24:0} days.";
         Played.Post(world, party.Owner, left);
@@ -833,21 +834,28 @@ public sealed class Dining(
         if (TableOf(world, party) is not { } table) return;
 
         long paid = Charge(world, party, table);
+        RestaurantOf(party).History.Group(Day(world.GameHours), hungry: false);
         world.Floaters?.Enqueue(Floater.Price(CharacterId.None, table.Position, paid));
         if (Members(party).FirstOrDefault(g => g.Phase == GuestPhase.Done) is { } speaker) Say(world, speaker, GuestLines.Paying);
         Played.Post(world, party.Owner, $"{KindName(party)} paid {paid} cats.");
     }
 
     /// <summary>
-    /// Every guest of a group who ate pays its bill (<see cref="Bills"/>) and is done; what they paid together.
+    /// Every guest of a group who ate pays its bill (<see cref="Bills"/>), noted in its restaurant's <see cref="History"/>, and is done; what they
+    /// paid together.
     /// </summary>
     long Charge(World world, Party party, BuildSite table)
     {
         long paid = 0;
         int near = (decorations ?? Decorations.Default).Near(world, table);
+        var history = RestaurantOf(party).History;
+        int today = Day(world.GameHours);
         foreach (var guest in Members(party).Where(g => g.Phase is GuestPhase.Eating or GuestPhase.Eaten && g.Order is not null))
         {
-            paid += Pays(world, guest, party, BillOf(guest, party, near));
+            var (bill, satisfaction) = BillOf(guest, party, near);
+            long pays = Pays(world, guest, party, bill);
+            history.Meal(today, pays, satisfaction);
+            paid += pays;
             Done(world, guest);
         }
 
@@ -872,15 +880,17 @@ public sealed class Dining(
     bool Repeats(Guest guest, Party party) => Members(party).Any(g => g.Place < guest.Place && g.Order == guest.Order);
 
     /// <summary>
-    /// What a guest who ate pays: its dish's worth times one plus the recipe's quality and its service's.
+    /// What a guest who ate pays, its dish's worth times one plus the recipe's quality and its service's, and its satisfaction: those two
+    /// added, in percent.
     /// </summary>
-    long BillOf(Guest guest, Party party, int decorations)
+    (long Bill, int Satisfaction) BillOf(Guest guest, Party party, int decorations)
     {
-        if (kitchen is null) return 0;
+        if (kitchen is null) return (0, 0);
 
         var grid = RecipeGrid.FromKey(guest.Order!);
         var service = new Bills.Service(guest.ServedAt - guest.OrderedAt, guest.Fresh, decorations, party.WaitedLong, RestaurantOf(party).Menu.Dishes.Count, Repeats(guest, party));
-        return Bills.Bill(DishValue.Worth(grid, kitchen.Catalogue), DishValue.Quality(grid, kitchen.Catalogue), service);
+        int quality = DishValue.Quality(grid, kitchen.Catalogue);
+        return (Bills.Bill(DishValue.Worth(grid, kitchen.Catalogue), quality, service), quality + service.Percent);
     }
 
     /// <summary>

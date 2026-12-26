@@ -121,6 +121,16 @@ sealed class DiningRig
     }
 
     /// <summary>
+    /// A guest who ordered a recipe now and was served it fresh; done eating unless <paramref name="eaten"/> is false.
+    /// </summary>
+    public void Eat(Guest guest, RecipeGrid grid, bool eaten = true)
+    {
+        Order(guest, grid.Key, World.GameHours);
+        Assert.True(Dining.Serve(World, guest.Who.Value, Dish(grid, World.GameHours)));
+        if (eaten) guest.EatenAt = World.Tick;
+    }
+
+    /// <summary>
     /// A dish of a recipe cooked at <paramref name="hour"/>.
     /// </summary>
     public static ItemInstance Dish(RecipeGrid grid, double hour)

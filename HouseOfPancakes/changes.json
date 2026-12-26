@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.21.0",
+    "lines": [
+      "The Serving Menu has a Performance button. Its History tab shows your restaurant's income, meals and guest satisfaction for each of the last 30 days."
+    ]
+  },
+  {
     "version": "0.20.0",
     "lines": [
       "Multiplayer: every clan runs a restaurant of its own, with its own Serving Menu, opening hours and guests who pay that clan. Joined players can use every window and button."

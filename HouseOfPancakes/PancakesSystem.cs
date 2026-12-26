@@ -130,11 +130,16 @@ public sealed class PancakesSystem(
     int _host = -1;
 
     /// <summary>
+    /// The game day (<see cref="Dining.Day"/>) as last seen, which the published histories end on.
+    /// </summary>
+    int _today;
+
+    /// <summary>
     /// The save format's version: 1 the recipe book and the stoves, 2 adds the Serving Menu, 3 its largest group and the guests, 4 its groups a
     /// day and the guests' orders and meals, 5 the guests' chairs, 6 the squad meals, 7 a bill per stove in place of its one recipe, 8 the residents'
-    /// turn, 9 a restaurant per faction (its menu written with the guests).
+    /// turn, 9 a restaurant per faction (its menu written with the guests), 10 each restaurant's history.
     /// </summary>
-    public const byte Version = 9;
+    public const byte Version = 10;
 
     /// <summary>
     /// The ingredients of the loaded data.
@@ -200,6 +205,7 @@ public sealed class PancakesSystem(
     public void Inputs(World world, IReadOnlyList<SimCommand> commands)
     {
         _tick = world.Tick;
+        _today = Dining.Day(world.GameHours);
         bool fresh = Seed != world.Seed || _host != world.Player.Faction;
         Seed = world.Seed;
         _host = world.Player.Faction;
@@ -250,6 +256,7 @@ public sealed class PancakesSystem(
         _plates = Plates.Of(world, Guests, SquadMeals, Catalogue);
         _tableBills = [.. Guests.OpenBills(world).Select(b => new TableBill(b.Table.Position, b.Worth))];
         _tick = world.Tick;
+        _today = Dining.Day(world.GameHours);
         _host = world.Player.Faction;
         _dirty = false;
         Publish();
@@ -415,6 +422,8 @@ public sealed class PancakesSystem(
         Host = _host,
         Menus = Guests.Restaurants.Where(r => r.Key >= 0).ToImmutableSortedDictionary(r => r.Key, r => r.Value.Menu.View()),
         Menu = Guests.Restaurants.GetValueOrDefault(_host)?.Menu.View() ?? MenuView.Empty,
+        Histories = Guests.Restaurants.Where(r => r.Key >= 0).ToImmutableSortedDictionary(r => r.Key, r => r.Value.History.View(_today)),
+        History = Guests.Restaurants.GetValueOrDefault(_host)?.History.View(_today) ?? HistoryView.Empty with { Today = _today },
         Stock = _stock,
         Waits = _waits,
         Rows = _rows,
@@ -482,9 +491,9 @@ public sealed class PancakesSystem(
     }
 
     /// <summary>
-    /// The dining format a save version wrote: save 3 wrote format 1, 4 format 2, 5 to 7 format 3, 8 format 4, 9 format 5.
+    /// The dining format a save version wrote: save 3 wrote format 1, 4 format 2, 5 to 7 format 3, 8 format 4, 9 format 5, 10 format 6.
     /// </summary>
-    static int DiningFormat(byte version) => version >= 9 ? 5 : version >= 8 ? 4 : Math.Min(version - 2, 3);
+    static int DiningFormat(byte version) => version >= 10 ? 6 : version >= 9 ? 5 : version >= 8 ? 4 : Math.Min(version - 2, 3);
 
     /// <inheritdoc />
     public void Hash(ref StateHasher hasher)
@@ -533,9 +542,27 @@ public sealed record KitchenView(ulong Seed, ImmutableArray<RecipeView> Recipes,
     public MenuView MenuOf(int faction) => Menus.GetValueOrDefault(faction >= 0 ? faction : Host) ?? MenuView.Empty;
 
     /// <summary>
-    /// The view as <paramref name="faction"/>'s windows show it: its own Serving Menu in <see cref="Menu"/>.
+    /// The history the windows show: the host's restaurant's as published, the viewer's own once taken for it (<see cref="For"/>).
     /// </summary>
-    public KitchenView For(int faction) => this with { Menu = MenuOf(faction) };
+    public HistoryView History { get; init; } = HistoryView.Empty;
+
+    /// <summary>
+    /// Each faction's restaurant's history, by faction index.
+    /// </summary>
+    public ImmutableSortedDictionary<int, HistoryView> Histories { get; init; } = ImmutableSortedDictionary<int, HistoryView>.Empty;
+
+    /// <summary>
+    /// The history of <paramref name="faction"/>'s restaurant (a viewer without a faction: the host's); an empty one ending on the host's
+    /// history's day for a restaurant with none yet.
+    /// </summary>
+    public HistoryView HistoryOf(int faction) =>
+        Histories.GetValueOrDefault(faction >= 0 ? faction : Host) ?? HistoryView.Empty with { Today = History.Today };
+
+    /// <summary>
+    /// The view as <paramref name="faction"/>'s windows show it: its own Serving Menu in <see cref="Menu"/> and its own history in
+    /// <see cref="History"/>.
+    /// </summary>
+    public KitchenView For(int faction) => this with { Menu = MenuOf(faction), History = HistoryOf(faction) };
 
     /// <summary>
     /// What each Welcome stand's base holds of every ingredient, by stand site id.

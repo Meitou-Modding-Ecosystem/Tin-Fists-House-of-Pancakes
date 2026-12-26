@@ -43,6 +43,8 @@ public sealed class KitchenViewCodec : ISnapshotExtraCodec<KitchenView>
                 .ToImmutableDictionary(StringComparer.Ordinal),
             Plates = [.. r.ReadList(ReadPlate)],
             TableBills = [.. r.ReadList(ReadTableBill)],
+            Histories = r.ReadMap(static r => r.ReadInt32(), ReadHistory).ToImmutableSortedDictionary(),
+            History = ReadHistory(r),
             Tick = r.ReadInt64(),
         };
     }
@@ -80,6 +82,8 @@ public sealed class KitchenViewCodec : ISnapshotExtraCodec<KitchenView>
         w.WriteMap(Sorted(view.CookLines), static (w, k) => w.Write(k), static (w, line) => w.Write(line));
         w.WriteList(view.Plates, WritePlate);
         w.WriteList(view.TableBills, WriteTableBill);
+        w.WriteMap(view.Histories, static (w, f) => w.Write(f), WriteHistory);
+        WriteHistory(w, view.History);
         w.Write(view.Tick);
     }
 
@@ -169,6 +173,27 @@ public sealed class KitchenViewCodec : ISnapshotExtraCodec<KitchenView>
     }
 
     static TableBill ReadTableBill(BinaryReader r) => new(new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()), r.ReadInt64());
+
+    static void WriteHistory(BinaryWriter w, HistoryView history)
+    {
+        w.Write(history.Today);
+        w.WriteList(history.Days, static (w, day) =>
+        {
+            w.Write(day.Day);
+            w.Write(day.Groups);
+            w.Write(day.Hungry);
+            w.Write(day.Meals);
+            w.Write(day.Income);
+            w.Write(day.Satisfaction);
+        });
+    }
+
+    static HistoryView ReadHistory(BinaryReader r)
+    {
+        int today = r.ReadInt32();
+        var days = r.ReadList(static r => new HistoryDay(r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), r.ReadInt64(), r.ReadInt64()));
+        return new HistoryView(today, [.. days]);
+    }
 
     #endregion
 }
