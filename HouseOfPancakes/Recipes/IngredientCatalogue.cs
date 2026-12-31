@@ -70,7 +70,8 @@ public sealed partial class IngredientCatalogue
         var prices = PriceConstants.FromDatabase(db);
         float foodMult = GameConstants.FromDatabase(db).FoodQualityMult;
         var madeFrom = MadeFromIds(db);
-        var items = db.Records.Values.Where(r => r.Type == FcsRecordType.Item);
+        var items = db.Records.Values.Where(r => r.Type == FcsRecordType.Item).ToList();
+        var nutrition = CookedNutrition.Of(Facts(items, madeFrom, foodMult), Recipes(items));
 
         var found = new List<Ingredient>();
         foreach (var record in items)
@@ -82,7 +83,7 @@ public sealed partial class IngredientCatalogue
 
             int worth = ItemValue.Of(db, record, 50, true, prices);
             found.Add(new Ingredient(record.StringId, record.ShownName(), KindOf(candidate), IsAlcohol(candidate), worth,
-                NutritionOf(record, foodMult)));
+                nutrition.GetValueOrDefault(record.StringId)));
         }
 
         return new IngredientCatalogue(found);
@@ -118,7 +119,35 @@ public sealed partial class IngredientCatalogue
         madeFrom);
 
     /// <summary>
-    /// The hunger points one unit feeds: a food's or raw meat's charges times <c>food quality mult</c> (as the game makes the item), else 0.
+    /// What <see cref="CookedNutrition"/> reads of every item: its own nutrition, whether it is food and whether it is a liquid.
+    /// </summary>
+    static Dictionary<string, CookedNutrition.Item> Facts(IEnumerable<GameRecord> items, HashSet<string> madeFrom, float foodMult)
+    {
+        var facts = new Dictionary<string, CookedNutrition.Item>(StringComparer.Ordinal);
+        foreach (var record in items)
+        {
+            var candidate = CandidateOf(record, madeFrom.Contains(record.StringId));
+            bool food = candidate.Function == FoodFunction && !DishKinds.IsDish(record.StringId);
+            facts[record.StringId] = new CookedNutrition.Item(NutritionOf(record, foodMult), food, KindOf(candidate) == IngredientKind.Liquid);
+        }
+
+        return facts;
+    }
+
+    /// <summary>
+    /// Every item's recipe in the data: its <c>ingredients</c>, each amount over 100 the units one item takes.
+    /// </summary>
+    static List<CookedNutrition.Recipe> Recipes(IEnumerable<GameRecord> items) =>
+    [
+        .. items
+            .Select(r => new CookedNutrition.Recipe(r.StringId, [.. r.GetReferences("ingredients")
+                .Where(i => i.Values.Value0 > 0)
+                .Select(i => (i.TargetStringId, i.Values.Value0 / 100f))]))
+            .Where(r => r.Inputs.Count > 0),
+    ];
+
+    /// <summary>
+    /// The hunger points one unit feeds as it is: a food's or raw meat's charges times <c>food quality mult</c> (as the game makes the item), else 0.
     /// </summary>
     static float NutritionOf(GameRecord record, float foodMult)
     {

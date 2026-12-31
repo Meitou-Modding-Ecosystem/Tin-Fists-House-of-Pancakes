@@ -15,7 +15,7 @@ namespace HouseOfPancakes.Kitchen;
 /// name box, the stove's bill (its dishes in the order added, each with how many to keep ready), and the Serving Menu's and favourite dishes on
 /// the right, a click adding one to the bill or taking it off.
 /// </summary>
-public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand> enqueue, Func<long> tick) : IUiExtension
+public sealed class StoveWindow(Func<IKitchenScreen?> system, Action<SimCommand> enqueue, Func<long> tick) : IUiExtension
 {
     #region Layout
 
@@ -218,7 +218,7 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
     /// <summary>
     /// The Serving Menu's ingredients, each draggable onto the grid.
     /// </summary>
-    void Ingredients(UiNode window, PancakesSystem kitchen)
+    void Ingredients(UiNode window, IKitchenScreen kitchen)
     {
         float top = ColumnTop;
         window.Children.Add(_parts.Text("Ingredients", _parts.Styles.Text, Margin, top, IngredientsWidth));
@@ -232,7 +232,7 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
     /// <summary>
     /// The grid, then Add to bill (Remove from bill when the grid's dish is on it) and Clear grid.
     /// </summary>
-    void Centre(UiNode window, PancakesSystem kitchen, ImmutableArray<BillLine> bill)
+    void Centre(UiNode window, IKitchenScreen kitchen, ImmutableArray<BillLine> bill)
     {
         float left = GridLeft;
         float top = ColumnTop;
@@ -250,7 +250,7 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
     /// <summary>
     /// The stove's bill: each dish in the order added, its name loading it into the grid, and - and + around how many to keep ready.
     /// </summary>
-    void Bill(UiNode window, PancakesSystem kitchen, ImmutableArray<BillLine> bill, UiFrameContext? frame)
+    void Bill(UiNode window, IKitchenScreen kitchen, ImmutableArray<BillLine> bill, UiFrameContext? frame)
     {
         float left = BillLeft;
         float top = ColumnTop;
@@ -275,7 +275,7 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
     /// <summary>
     /// One bill line: its number and name (loads it into the grid, picked while the grid shows it), then -, the count to keep ready and +.
     /// </summary>
-    void BillRow(UiNode window, PancakesSystem kitchen, BillLine line, int number, float left, float top, UiFrameContext? frame)
+    void BillRow(UiNode window, IKitchenScreen kitchen, BillLine line, int number, float left, float top, UiFrameContext? frame)
     {
         float name = BillWidth - 2 * StepWidth - CountWidth - 3 * Gap;
         string caption = $"{number}. {GridDesigner.ShownName(kitchen, RecipeGrid.FromKey(line.Key))}";
@@ -297,7 +297,7 @@ public sealed class StoveWindow(Func<PancakesSystem?> system, Action<SimCommand>
     /// The Serving Menu's dishes and the favourites: a click adds one to the bill, or takes it off when it is on it (shown picked). A name too
     /// long for its button is cut with three dots, the whole name its tooltip.
     /// </summary>
-    void Dishes(UiNode window, PancakesSystem kitchen, ImmutableArray<BillLine> bill, UiFrameContext? frame)
+    void Dishes(UiNode window, IKitchenScreen kitchen, ImmutableArray<BillLine> bill, UiFrameContext? frame)
     {
         float left = Width - Margin - DishesWidth;
         float top = ColumnTop;

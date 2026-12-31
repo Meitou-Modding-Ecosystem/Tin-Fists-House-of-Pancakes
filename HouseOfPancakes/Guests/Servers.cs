@@ -5,6 +5,7 @@ using HouseOfPancakes.Records;
 using Meitou.Data.Gameplay.Ai;
 using Meitou.Simulation;
 using Meitou.Simulation.Ai;
+using Meitou.Simulation.Carriers;
 using Meitou.Simulation.Construction;
 using Meitou.Simulation.Movement;
 using Meitou.Simulation.Production;
@@ -46,7 +47,7 @@ public enum ServerWork : byte
 /// The Serve Tables job (docs/house-of-pancakes.md "Server"): offered on the dining tables, a permanent job serving every table within 100 m of the
 /// table it was given at. A free server, in this order: brings a dish it carries to the guest who ordered it, brings a group that has eaten its
 /// bill, takes a seated group's orders and calls them at the stove, fetches an ordered dish from the base's serving tables or stoves, else stands
-/// at its table.
+/// at its table. The job runs only while there is such work, or it keeps its post when it has no other job (<see cref="Posts"/>).
 /// </summary>
 public sealed class Servers(Func<Dining> dining) : IJobSource
 {
@@ -66,7 +67,14 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
     public const float Reach = 25;
 
     /// <summary>
-    /// One piece of work: what, where to stand, and its target (a group's tag, a guest's lasting id, the site holding a dish, a dish's recipe).
+    /// How long a server stays talking after calling orders at the stove or handing over a dish or the bill, in seconds: one play of its talking
+    /// clip.
+    /// </summary>
+    public const float TalkSeconds = AnimationRecords.ServerTalkSeconds;
+
+    /// <summary>
+    /// One piece of work: what, where to stand, and its target (a group's tag, a guest's lasting id, the site holding a dish or the stove the
+    /// orders are called at).
     /// </summary>
     public sealed record Errand(ServerWork Work, Vector3 Point, string? Party = null, ulong Guest = 0, string? Site = null)
     {
@@ -74,6 +82,16 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
         /// The tick the server reached the stop; -1 while walking.
         /// </summary>
         public long Since { get; set; } = -1;
+
+        /// <summary>
+        /// Whether the orders have been called, or the dish or the bill handed over, the server still talking there (<see cref="TalkSeconds"/>).
+        /// </summary>
+        public bool Handed { get; set; }
+
+        /// <summary>
+        /// Whether the server talks on this errand: once there, taking orders, calling them at the stove, or bringing a dish or the bill.
+        /// </summary>
+        public bool Talking => Since >= 0 && Work is not ServerWork.Fetch;
     }
 
     /// <summary>
@@ -81,6 +99,11 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
     /// </summary>
     sealed record Duty(int Job, string Table)
     {
+        /// <summary>
+        /// The job's index, kept in step with the list as the player reorders or shortens it (<see cref="JobOf"/>).
+        /// </summary>
+        public int Job { get; set; } = Job;
+
         /// <summary>
         /// The errand under way; null when free.
         /// </summary>
@@ -117,9 +140,13 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
     /// <inheritdoc />
     public DecisionCheck CanRun(World world, int slot, int k)
     {
-        if (TableOf(world, slot, k) is null) return DecisionCheck.No(null);
+        if (TableOf(world, slot, k) is not { } table) return DecisionCheck.No(null);
 
-        return _duty.TryGetValue(world.Characters.IdOf(slot), out var duty) && duty.Job == k ? DecisionCheck.Runs : DecisionCheck.Run;
+        var duty = DutyOf(world, slot, k);
+        if (duty?.Errand is not null) return DecisionCheck.Runs;
+        if (Next(world, slot, table) is null && !Posts.Keeps(world, slot, Type)) return DecisionCheck.No("no table needs serving");
+
+        return duty is null ? DecisionCheck.Run : DecisionCheck.Runs;
     }
 
     /// <inheritdoc />
@@ -128,7 +155,8 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
         if (TableOf(world, slot, k) is not { } table) return;
 
         var who = world.Characters.IdOf(slot);
-        if (!_duty.TryGetValue(who, out var duty) || duty.Job != k) _duty[who] = duty = new Duty(k, table.Id);
+        if (!_duty.TryGetValue(who, out var duty) || JobOf(world, slot, duty) != k) _duty[who] = duty = new Duty(k, table.Id);
+        duty.Job = k;
 
         Walk(world, slot, duty, duty.Errand?.Point ?? Base.FrontOf(table));
     }
@@ -137,9 +165,10 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
     public void Stop(World world, int slot, int k)
     {
         var who = world.Characters.IdOf(slot);
-        if (!_duty.TryGetValue(who, out var duty) || duty.Job != k) return;
+        if (!_duty.TryGetValue(who, out var duty) || JobOf(world, slot, duty) != k) return;
 
         _duty.Remove(who);
+        Talk(world, slot, null);
         TaskStart.Stand(world.Characters, slot);
     }
 
@@ -150,26 +179,71 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
     /// <summary>
     /// Each server: a free one picks its next errand; one under way walks on, or does the errand's work once there.
     /// </summary>
-    public void Step(World world, ServingMenu menu, PancakesSettings settings)
+    public void Step(World world, PancakesSettings settings)
     {
         foreach (var (who, duty) in _duty.OrderBy(d => d.Key.Slot).ToList())
         {
-            if (!world.Characters.TryResolveNext(who, out int slot) || !OnRow(world, slot) || world.Buildings.Find(duty.Table) is not { } table)
+            if (!world.Characters.TryResolveNext(who, out int slot)) _duty.Remove(who);
+            else if (!OnRow(world, slot) || JobOf(world, slot, duty) < 0 || world.Buildings.Find(duty.Table) is not { } table) Leave(world, slot, who);
+            else
             {
-                _duty.Remove(who);
-                continue;
+                duty.Job = JobOf(world, slot, duty);
+                StepOne(world, slot, who, duty, table, settings);
             }
-
-            duty.Errand ??= Next(world, slot, table);
-            if (duty.Errand is { } errand) Run(world, slot, who, duty, errand, menu, settings);
-            else Keep(world, slot, duty, Base.FrontOf(table));
         }
+    }
+
+    /// <summary>
+    /// One server on duty: a free one picks its next errand; one under way walks on, or does the errand's work once there. It talks at a table
+    /// or the stove (<see cref="Talk"/>).
+    /// </summary>
+    void StepOne(World world, int slot, CharacterId who, Duty duty, BuildSite table, PancakesSettings settings)
+    {
+        duty.Errand ??= Next(world, slot, table);
+        if (duty.Errand is { } errand) Run(world, slot, who, duty, errand, settings);
+        else Keep(world, slot, duty, Base.FrontOf(table));
+
+        Talk(world, slot, duty.Errand);
+    }
+
+    /// <summary>
+    /// Takes a server off duty (another task, an order or a fight took it off the job's row, or its table is gone), its talking stopped.
+    /// </summary>
+    void Leave(World world, int slot, CharacterId who)
+    {
+        _duty.Remove(who);
+        Talk(world, slot, null);
+    }
+
+    /// <summary>
+    /// Plays the talking clip while the server talks at a table or the stove (<see cref="Errand.Talking"/>), until the next step; stops it
+    /// otherwise, so it never walks off still talking.
+    /// </summary>
+    static void Talk(World world, int slot, Errand? errand)
+    {
+        if (world.Characters.Cold(slot) is not { } cold) return;
+
+        if (errand?.Talking == true) cold.ModClip = new ModClip(AnimationRecords.ServerTalkClip, world.Tick + PancakesSystem.CheckEveryTicks);
+        else if (cold.ModClip?.Name == AnimationRecords.ServerTalkClip) cold.ModClip = null;
+    }
+
+    /// <summary>
+    /// Turns a server arrived to talk to face what it talks at: the stove it calls orders at, else its group's table.
+    /// </summary>
+    void Face(World world, int slot, Errand errand)
+    {
+        if (!errand.Talking) return;
+
+        string? facing = errand.Work == ServerWork.Call ? errand.Site : dining().PartyOf(errand.Party ?? "")?.Table;
+        if (world.Buildings.Find(facing ?? "") is not { } piece) return;
+
+        world.Characters.Next[slot].Yaw = Seating.FacingTable(piece, world.Characters.Next[slot].Position);
     }
 
     /// <summary>
     /// Walks an errand on, and does its work once there; a finished errand frees the server.
     /// </summary>
-    void Run(World world, int slot, CharacterId who, Duty duty, Errand errand, ServingMenu menu, PancakesSettings settings)
+    void Run(World world, int slot, CharacterId who, Duty duty, Errand errand, PancakesSettings settings)
     {
         if (errand.Since < 0)
         {
@@ -181,36 +255,47 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
 
             errand.Since = world.Tick;
             Stay(world, slot, duty);
+            Face(world, slot, errand);
         }
 
-        if (Work(world, slot, who, errand, menu, settings) is var next && next != errand) duty.Errand = next;
+        if (Work(world, slot, who, errand, settings) is var next && next != errand) duty.Errand = next;
     }
 
     /// <summary>
     /// Does an errand's work at its stop: the errand again while it is not done, the next errand it leads to, or null when done.
     /// </summary>
-    Errand? Work(World world, int slot, CharacterId who, Errand errand, ServingMenu menu, PancakesSettings settings)
+    Errand? Work(World world, int slot, CharacterId who, Errand errand, PancakesSettings settings)
     {
         var guests = dining();
         switch (errand.Work)
         {
             case ServerWork.Orders:
                 if (guests.PartyOf(errand.Party!) is not { } party) return null;
-                if (!guests.TakeOrders(world, party, errand.Since, menu, settings)) return errand;
+                if (!guests.TakeOrders(world, party, errand.Since, settings)) return errand;
 
                 return StoveCall(world, party);
             case ServerWork.Call:
-                if (guests.PartyOf(errand.Party!) is { } called) world.Bark(who, guests.Call(called));
-                return null;
+                if (!errand.Handed && guests.PartyOf(errand.Party!) is { } called) world.Bark(who, guests.Call(called));
+                return Talked(world, errand);
             case ServerWork.Fetch:
                 return Fetched(world, slot, errand);
             case ServerWork.Deliver:
-                Deliver(world, slot, errand);
-                return null;
+                if (!errand.Handed) Deliver(world, slot, errand);
+                return Talked(world, errand);
             default:
-                if (guests.PartyOf(errand.Party!) is { } billed) guests.Settle(world, billed);
-                return null;
+                if (!errand.Handed && guests.PartyOf(errand.Party!) is { } billed) guests.Settle(world, billed);
+                return Talked(world, errand);
         }
+    }
+
+    /// <summary>
+    /// After the orders are called, or a dish or the bill handed over: the errand again while the server is still talking, null once it has talked
+    /// <see cref="TalkSeconds"/> since it arrived.
+    /// </summary>
+    static Errand? Talked(World world, Errand errand)
+    {
+        errand.Handed = true;
+        return world.Tick - errand.Since >= (long)Math.Ceiling(TalkSeconds / world.TickSeconds) ? null : errand;
     }
 
     /// <summary>
@@ -239,7 +324,7 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
         if (world.Buildings.Find(party.Table ?? "") is not { } table) return null;
 
         var stove = Base.PiecesOf(world, table).Where(p => p.Record == Ids.Stove).MinBy(p => Base.Flat(p.Position, table.Position));
-        return stove is null ? null : new Errand(ServerWork.Call, Base.FrontOf(stove), party.Tag);
+        return stove is null ? null : new Errand(ServerWork.Call, Base.FrontOf(stove), party.Tag, Site: stove.Id);
     }
 
     /// <summary>
@@ -351,6 +436,12 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
     #region Reading
 
     /// <summary>
+    /// The server's duty at job <paramref name="k"/> while it still runs the job's row; null otherwise.
+    /// </summary>
+    Duty? DutyOf(World world, int slot, int k) =>
+        _duty.TryGetValue(world.Characters.IdOf(slot), out var duty) && JobOf(world, slot, duty) == k && OnRow(world, slot) ? duty : null;
+
+    /// <summary>
     /// The dining table of the server's job <paramref name="k"/>, built and standing; null for another job.
     /// </summary>
     static BuildSite? TableOf(World world, int slot, int k)
@@ -360,6 +451,13 @@ public sealed class Servers(Func<Dining> dining) : IJobSource
 
         return world.Buildings.Find(site) is { } table && Seating.IsTable(world, table) ? table : null;
     }
+
+    /// <summary>
+    /// The index of the server's job now: the running job's while it is on the job's row, which the game keeps pointing at its job when the player
+    /// moves or removes jobs in the list (-1 once its job left the list); else the index it went on duty with.
+    /// </summary>
+    static int JobOf(World world, int slot, Duty duty) =>
+        world.Characters.Cold(slot)?.Running is { Source: TaskSource.Job, Implicit: false } run && run.Row == Type ? run.Job : duty.Job;
 
     /// <summary>
     /// Whether the server still runs the job's row (another task, an order or a fight takes it off duty).

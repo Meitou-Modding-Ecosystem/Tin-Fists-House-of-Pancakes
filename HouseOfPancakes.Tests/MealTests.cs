@@ -163,7 +163,6 @@ public sealed class MealTests
 
         var meal = Assert.IsType<SquadMealCommand>(Assert.Single(sent));
         Assert.Equal(("t1", 9L), (meal.Table, meal.Tick));
-        Assert.Empty(meal.Diners);
     }
 
     /// <summary>

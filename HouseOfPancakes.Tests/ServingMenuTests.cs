@@ -92,10 +92,10 @@ public sealed class ServingMenuTests
     {
         var system = new PancakesSystem(Kitchen.Catalogue);
         system.Inputs(NewWorld(), []);
-        Assert.Equal(Kitchen.Catalogue.All.Count, system.Approved().Count());
+        Assert.Equal(Kitchen.Catalogue.All.Count, ((IKitchenScreen)system).Approved().Count());
 
         system.Inputs(NewWorld(), [new ApproveIngredientCommand(Kitchen.Meat, true) { Tick = 1 }]);
-        Assert.Equal([Kitchen.Meat], system.Approved().Select(i => i.Id));
+        Assert.Equal([Kitchen.Meat], ((IKitchenScreen)system).Approved().Select(i => i.Id));
     }
 
     [Fact]

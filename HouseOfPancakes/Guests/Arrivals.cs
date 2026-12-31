@@ -37,11 +37,11 @@ public static class Arrivals
     const ulong SizeSalt = 0x9E57_5123;
 
     /// <summary>
-    /// A kind that may come now, by the world's random numbers; null for none.
+    /// A kind that may come to <paramref name="faction"/>'s restaurant now, by the world's random numbers; null for none.
     /// </summary>
-    public static GuestKind? Pick(World world, PopulationData data, int serial, RngPurpose purpose)
+    public static GuestKind? Pick(World world, PopulationData data, int serial, RngPurpose purpose, int faction)
     {
-        var welcome = GuestKinds.Welcome(world, data).ToList();
+        var welcome = GuestKinds.Welcome(data, faction).ToList();
         if (welcome.Count == 0) return null;
 
         float roll = Rng.Float(Rng.Hash(world.Seed, (ulong)serial, purpose, KindSalt ^ (ulong)world.Tick));

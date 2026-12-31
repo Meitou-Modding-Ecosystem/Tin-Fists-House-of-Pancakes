@@ -1,3 +1,4 @@
+using HouseOfPancakes.Kitchen;
 using HouseOfPancakes.Recipes;
 using HouseOfPancakes.Records;
 using Meitou.Game.Ui;
@@ -8,7 +9,7 @@ namespace HouseOfPancakes.Cooking;
 /// <summary>
 /// A dish's tooltip lines (docs/house-of-pancakes.md "Dishes"): its recipe's name as the save's book keeps it, and what it is worth and feeds.
 /// </summary>
-public sealed class DishTooltip(Func<PancakesSystem?> system) : IUiExtension
+public sealed class DishTooltip(Func<IKitchenScreen?> system) : IUiExtension
 {
     /// <inheritdoc />
     public string Id => HouseOfPancakesMod.Id + ".dish";
@@ -24,7 +25,7 @@ public sealed class DishTooltip(Func<PancakesSystem?> system) : IUiExtension
         if (!DishKinds.IsDish(item.Record) || item.TagOf(HouseOfPancakesMod.Id) is not { Length: > 0 } key || system() is not { } kitchen) return [];
 
         var grid = RecipeGrid.FromKey(key);
-        string name = kitchen.View.Find(grid.Key)?.Name ?? kitchen.Book.NameOf(grid, kitchen.Catalogue, kitchen.Seed);
+        string name = GridDesigner.ShownName(kitchen, grid);
         return
         [
             new UiItemTooltipLine("Recipe", name),

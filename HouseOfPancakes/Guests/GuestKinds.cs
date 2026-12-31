@@ -40,17 +40,16 @@ public static class GuestKinds
     }
 
     /// <summary>
-    /// The kinds that may come: those whose faction exists and is at peace with the player's both ways.
+    /// The kinds that may come to <paramref name="player"/>'s restaurant: those whose faction exists and is at peace with it both ways.
     /// </summary>
-    public static IEnumerable<GuestKind> Welcome(World world, PopulationData data) => All.Where(k => Welcome(world, data, k));
+    public static IEnumerable<GuestKind> Welcome(PopulationData data, int player) => All.Where(k => Welcome(data, k, player));
 
     /// <summary>
-    /// Whether a kind's faction exists and is at peace with the player's both ways.
+    /// Whether a kind's faction exists and is at peace with <paramref name="player"/>'s both ways.
     /// </summary>
-    static bool Welcome(World world, PopulationData data, GuestKind kind)
+    static bool Welcome(PopulationData data, GuestKind kind, int player)
     {
         int faction = data.FactionIndex(kind.Faction);
-        int player = world.Player.Faction;
         if (faction < 0 || player < 0) return false;
 
         return !data.Relations.IsHostile(faction, player) && !data.Relations.IsHostile(player, faction);

@@ -1,8 +1,95 @@
 [
   {
-    "version": "0.15.1",
+    "version": "0.22.0",
     "lines": [
       "Cooks now gain Cooking experience while preparing dishes at the restaurant stove."
+    ]
+  },
+  {
+    "version": "0.21.0",
+    "lines": [
+      "The Serving Menu has a Performance button. Its History tab shows your restaurant's income, meals and guest satisfaction for each of the last 30 days."
+    ]
+  },
+  {
+    "version": "0.20.0",
+    "lines": [
+      "Multiplayer: every clan runs a restaurant of its own, with its own Serving Menu, opening hours and guests who pay that clan. Joined players can use every window and button."
+    ]
+  },
+  {
+    "version": "0.19.3",
+    "lines": [
+      "Stewards and servers carry on with what they were doing when you move or remove other jobs in their list."
+    ]
+  },
+  {
+    "version": "0.19.2",
+    "lines": [
+      "After loading a save, guests waiting at the Welcome stand are seated in the order they came, as before the save."
+    ]
+  },
+  {
+    "version": "0.19.1",
+    "lines": [
+      "Multiplayer: Fiefdom townsfolk of another clan no longer come to eat at your restaurant and pay you from their own purse."
+    ]
+  },
+  {
+    "version": "0.19.0",
+    "lines": [
+      "Dishes feed what their ingredients would once cooked. Raw meat counts as dried meat, crops as what the game cooks them into, and tobacco or hemp give a little."
+    ]
+  },
+  {
+    "version": "0.18.1",
+    "lines": [
+      "Dishes carried over a save and load count as food again, so hungry characters eat them instead of fetching food and putting it straight back."
+    ]
+  },
+  {
+    "version": "0.18.0",
+    "lines": [
+      "Fiefdom's residents who are off work now come to eat at the restaurant in place of some outside groups, and pay from their household's purse."
+    ]
+  },
+  {
+    "version": "0.17.1",
+    "lines": [
+      "Fiefdom's visitors no longer sit on the restaurant's seats, and any already sitting there get up."
+    ]
+  },
+  {
+    "version": "0.17.0",
+    "lines": [
+      "A table shows what its bill is worth from the first order until the guests pay.",
+      "When guests pay, the money floats up over their table like a sale at a shop."
+    ]
+  },
+  {
+    "version": "0.16.0",
+    "lines": [
+      "Servers face the table and talk with their hands while they take orders, bring dishes and bring the bill, and when they call the orders at the stove."
+    ]
+  },
+  {
+    "version": "0.15.3",
+    "lines": [
+      "Restaurant seats inside a building are kept for guests too, once your Meitou has the matching engine fix."
+    ]
+  },
+  {
+    "version": "0.15.2",
+    "lines": [
+      "Seat Guests and Serve Tables now give way when they have nothing to do, so one person can do both in the job list's order.",
+      "A steward with nothing else to do stands at the Welcome stand.",
+      "The stove's Cook line says when every order already has its dish waiting for a server, and names what the base is short of for an order off the stove's bill."
+    ]
+  },
+  {
+    "version": "0.15.1",
+    "lines": [
+      "Serving tables are another 20% bigger."
     ]
   },
   {

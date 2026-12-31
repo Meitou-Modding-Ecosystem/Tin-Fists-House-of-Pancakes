@@ -11,7 +11,7 @@ namespace HouseOfPancakes.Kitchen;
 /// onto cells, the cells (right click clears; with <paramref name="blanks"/> it marks an empty cell X), the favourite button, the name box, the
 /// recipe's numbers and the overwrite question. <paramref name="send"/> queues a command stamped with the tick.
 /// </summary>
-public sealed class GridDesigner(UiParts parts, Func<PancakesSystem?> system, Action<SimCommand> send, bool blanks, float cell)
+public sealed class GridDesigner(UiParts parts, Func<IKitchenScreen?> system, Action<SimCommand> send, bool blanks, float cell)
 {
     #region State
 
@@ -161,7 +161,7 @@ public sealed class GridDesigner(UiParts parts, Func<PancakesSystem?> system, Ac
     /// <summary>
     /// The favourite button, the cells, the name box, the numbers and the hint, from <paramref name="top"/> down; the height used.
     /// </summary>
-    public float Build(UiNode window, PancakesSystem kitchen, float left, float top)
+    public float Build(UiNode window, IKitchenScreen kitchen, float left, float top)
     {
         float start = top;
         var grid = Editor.Grid;
@@ -184,7 +184,7 @@ public sealed class GridDesigner(UiParts parts, Func<PancakesSystem?> system, Ac
     /// <summary>
     /// The overwrite question over a window of the given size, or null when none is waiting.
     /// </summary>
-    public UiNode? Question(PancakesSystem kitchen, float windowWidth, float windowHeight)
+    public UiNode? Question(IKitchenScreen kitchen, float windowWidth, float windowHeight)
     {
         if (Editor.Pending is not { } pending) return null;
 
@@ -202,7 +202,7 @@ public sealed class GridDesigner(UiParts parts, Func<PancakesSystem?> system, Ac
     /// <summary>
     /// A recipe's name as the book shows it, or as it would be named.
     /// </summary>
-    public static string ShownName(PancakesSystem kitchen, RecipeGrid grid) =>
+    public static string ShownName(IKitchenScreen kitchen, RecipeGrid grid) =>
         kitchen.View.Find(grid.Key)?.Name ?? RecipeNamer.Name(grid, kitchen.Catalogue, kitchen.View.Seed);
 
     /// <summary>
@@ -215,7 +215,7 @@ public sealed class GridDesigner(UiParts parts, Func<PancakesSystem?> system, Ac
     /// <summary>
     /// One grid cell: its ingredient's name, X when marked, highlighted while selected.
     /// </summary>
-    UiNode CellNode(PancakesSystem kitchen, int index, float left, float top)
+    UiNode CellNode(IKitchenScreen kitchen, int index, float left, float top)
     {
         string id = Editor[index];
         string name = id.Length == 0 ? "" : kitchen.Catalogue.Find(id)?.Name ?? id;
@@ -232,7 +232,7 @@ public sealed class GridDesigner(UiParts parts, Func<PancakesSystem?> system, Ac
     /// <summary>
     /// The name box: the typed name while one is being typed, else the recipe's name.
     /// </summary>
-    UiNode NameBox(PancakesSystem kitchen, RecipeGrid grid, float left, float top)
+    UiNode NameBox(IKitchenScreen kitchen, RecipeGrid grid, float left, float top)
     {
         string name = grid.IsEmpty ? "" : _draft is { } draft && draft.Key == grid.Key ? draft.Text : ShownName(kitchen, grid);
         return parts.TextBox(name, _keys.Name, left, top, Width, 64, "The dish's name. Type a new one and press Enter to keep it.", !grid.IsEmpty);
@@ -241,7 +241,7 @@ public sealed class GridDesigner(UiParts parts, Func<PancakesSystem?> system, Ac
     /// <summary>
     /// The dish's worth, how filling it is and the service quality it gives.
     /// </summary>
-    static string Numbers(PancakesSystem kitchen, RecipeGrid grid)
+    static string Numbers(IKitchenScreen kitchen, RecipeGrid grid)
     {
         if (grid.IsEmpty) return "An empty grid.";
 

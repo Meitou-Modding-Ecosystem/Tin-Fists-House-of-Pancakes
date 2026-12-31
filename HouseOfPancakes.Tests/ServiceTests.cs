@@ -44,11 +44,11 @@ public sealed class ServiceTests
         rig.Menu.Offer(Stew.Key, true);
         rig.Step();
 
-        Assert.True(rig.Dining.TakeOrders(rig.World, party, ServerThere(rig), rig.Menu, new PancakesSettings()));
+        Assert.True(rig.Dining.TakeOrders(rig.World, party, ServerThere(rig), new PancakesSettings()));
 
         var guests = rig.Members(party);
         Assert.Equal([Pancake.Key, Stew.Key], guests.Take(2).Select(g => g.Order!).Order());
-        foreach (var guest in guests) Eat(rig, guest, RecipeGrid.FromKey(guest.Order!));
+        foreach (var guest in guests) rig.Eat(guest, RecipeGrid.FromKey(guest.Order!));
         rig.Step();
         rig.Dining.Settle(rig.World, party);
 
@@ -92,13 +92,13 @@ public sealed class ServiceTests
         var party = rig.Seated(2, rig.Site("two", Ids.Table2, new Vector3(100, 0, 0)));
         rig.Menu.Offer(Pancake.Key, true);
 
-        Assert.False(rig.Dining.TakeOrders(rig.World, party, rig.World.Tick, rig.Menu, new PancakesSettings()));
+        Assert.False(rig.Dining.TakeOrders(rig.World, party, rig.World.Tick, new PancakesSettings()));
         Assert.All(rig.Members(party), g => Assert.Equal(GuestPhase.Seated, g.Phase));
 
-        Assert.True(rig.Dining.TakeOrders(rig.World, party, ServerThere(rig), rig.Menu, new PancakesSettings()));
+        Assert.True(rig.Dining.TakeOrders(rig.World, party, ServerThere(rig), new PancakesSettings()));
         Assert.All(rig.Members(party), g => Assert.Equal((GuestPhase.Ordered, Pancake.Key), (g.Phase, g.Order)));
         Assert.Equal([Pancake.Key, Pancake.Key], rig.Ordered);
-        Assert.Equal([(Pancake.Key, 2)], rig.Dining.Wanted());
+        Assert.Equal([(Pancake.Key, 2)], rig.Dining.Wanted(0));
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public sealed class ServiceTests
         rig.Members(party)[1].ReadyAt = rig.World.Tick + 1000;
         rig.Menu.Offer(Pancake.Key, true);
 
-        Assert.False(rig.Dining.TakeOrders(rig.World, party, ServerThere(rig), rig.Menu, new PancakesSettings()));
+        Assert.False(rig.Dining.TakeOrders(rig.World, party, ServerThere(rig), new PancakesSettings()));
         Assert.Equal([GuestPhase.Ordered, GuestPhase.Seated], rig.Members(party).Select(g => g.Phase));
     }
 
@@ -135,7 +135,7 @@ public sealed class ServiceTests
         DiningRig.Order(guests[1], Pancake.Key, 9);
         DiningRig.Order(guests[2], Stew.Key, 10);
 
-        Assert.Equal([(Pancake.Key, 1), (Stew.Key, 2)], rig.Dining.Wanted());
+        Assert.Equal([(Pancake.Key, 1), (Stew.Key, 2)], rig.Dining.Wanted(0));
     }
 
     [Fact]
@@ -162,7 +162,7 @@ public sealed class ServiceTests
         var rig = new DiningRig();
         var table = rig.Site("two", Ids.Table2, new Vector3(100, 0, 0));
         var party = rig.Seated(2, table);
-        foreach (var guest in rig.Members(party)) Eat(rig, guest, Pancake);
+        foreach (var guest in rig.Members(party)) rig.Eat(guest, Pancake);
 
         rig.Step();
 
@@ -177,8 +177,8 @@ public sealed class ServiceTests
         var rig = new DiningRig();
         var party = rig.Seated(2, rig.Site("two", Ids.Table2, new Vector3(100, 0, 0)));
         var guests = rig.Members(party);
-        Eat(rig, guests[0], Pancake);
-        Eat(rig, guests[1], Stew);
+        rig.Eat(guests[0], Pancake);
+        rig.Eat(guests[1], Stew);
         rig.Step();
 
         rig.Dining.Settle(rig.World, party);
@@ -197,7 +197,7 @@ public sealed class ServiceTests
         var table = rig.Site("two", Ids.Table2, new Vector3(100, 0, 0));
         rig.Site("plant", Decorations.Bathhouse.First(), new Vector3(150, 0, 0));
         var party = rig.Seated(2, table);
-        foreach (var guest in rig.Members(party)) Eat(rig, guest, Pancake);
+        foreach (var guest in rig.Members(party)) rig.Eat(guest, Pancake);
         rig.Step();
 
         rig.Dining.Settle(rig.World, party);
@@ -213,13 +213,13 @@ public sealed class ServiceTests
     {
         var rig = new DiningRig();
         var party = rig.Seated(2, rig.Site("two", Ids.Table2, new Vector3(100, 0, 0)));
-        foreach (var guest in rig.Members(party)) Eat(rig, guest, Pancake, eaten: false);
+        foreach (var guest in rig.Members(party)) rig.Eat(guest, Pancake, eaten: false);
         rig.World.GameHours += Dining.GiveUp + 0.1;
 
         rig.Step();
 
         Assert.All(rig.Members(party), g => Assert.Equal(GuestPhase.Eating, g.Phase));
-        Assert.Equal(0, rig.Dining.PausedUntil);
+        Assert.Equal(0, rig.Home.PausedUntil);
     }
 
     [Fact]
@@ -228,7 +228,7 @@ public sealed class ServiceTests
         var rig = new DiningRig();
         var party = rig.Seated(2, rig.Site("two", Ids.Table2, new Vector3(100, 0, 0)));
         var guests = rig.Members(party);
-        Eat(rig, guests[0], Pancake, eaten: false);
+        rig.Eat(guests[0], Pancake, eaten: false);
         DiningRig.Order(guests[1], Stew.Key, rig.World.GameHours);
         rig.World.GameHours += Dining.GiveUp + 0.1;
 
@@ -236,7 +236,7 @@ public sealed class ServiceTests
 
         Assert.All(guests, g => Assert.Equal(GuestPhase.Done, g.Phase));
         Assert.True(rig.World.Player.Money > 0);
-        Assert.Equal(rig.World.GameHours + Dining.PauseHours, rig.Dining.PausedUntil, 6);
+        Assert.Equal(rig.World.GameHours + Dining.PauseHours, rig.Home.PausedUntil, 6);
     }
 
     [Fact]
@@ -244,7 +244,7 @@ public sealed class ServiceTests
     {
         var rig = new DiningRig();
         var guest = rig.Members(rig.Seated(1, rig.Site("two", Ids.Table2, new Vector3(100, 0, 0))))[0];
-        Eat(rig, guest, Pancake, eaten: false);
+        rig.Eat(guest, Pancake, eaten: false);
 
         var copy = new Dining(null, default, new Stewards());
         using (var stream = new MemoryStream())
@@ -283,7 +283,7 @@ public sealed class ServiceTests
 
         var guest = Assert.Single(dining.Guests);
         Assert.Equal((GuestPhase.Seated, -1L, (string?)null), (guest.Phase, guest.ReadyAt, guest.Order));
-        Assert.Equal(12.0, dining.NextGroupAt);
+        Assert.Equal(12.0, dining.Restaurant(Restaurant.Unclaimed).NextGroupAt);
     }
 
     /// <summary>
@@ -291,13 +291,4 @@ public sealed class ServiceTests
     /// </summary>
     static long ServerThere(DiningRig rig) => rig.World.Tick - (long)Math.Ceiling(Dining.ServerPause / rig.World.TickSeconds);
 
-    /// <summary>
-    /// A guest who ordered a recipe now and was served it fresh; done eating unless <paramref name="eaten"/> is false.
-    /// </summary>
-    static void Eat(DiningRig rig, Guest guest, RecipeGrid grid, bool eaten = true)
-    {
-        DiningRig.Order(guest, grid.Key, rig.World.GameHours);
-        Assert.True(rig.Dining.Serve(rig.World, guest.Who.Value, DiningRig.Dish(grid, rig.World.GameHours)));
-        if (eaten) guest.EatenAt = rig.World.Tick;
-    }
 }

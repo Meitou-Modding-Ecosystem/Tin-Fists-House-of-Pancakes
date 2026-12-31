@@ -4,7 +4,7 @@ using Meitou.Data.Fcs;
 namespace HouseOfPancakes.Records;
 
 /// <summary>
-/// The guests' records (docs/house-of-pancakes.md "Guests"): the guest goal and the squad meal goal (the player's faction only), listed in the <c>AI Goals</c> of every race and of the player's faction
+/// The guests' records (docs/house-of-pancakes.md "Guests"): the guest goal, and the squad meal and steward's post goals (the player's faction only), listed in the <c>AI Goals</c> of every race and of the player's faction
 /// (the lists the chooser weighs for any character; its desire is the mod's, 0 for everyone but the guests it sends), and one squad template per
 /// guest kind and group size, so a group comes exactly as large as rolled.
 /// </summary>
@@ -20,6 +20,11 @@ public static class GuestRecords
     /// in a fight.
     /// </summary>
     const int Urgent = 3;
+
+    /// <summary>
+    /// The lowest tier (TP_FLUFF): weighed after the job pass and the other tiers, just before idling.
+    /// </summary>
+    const int Fluff = 1;
 
     /// <summary>
     /// The goal's weight in a list, in hundredths.
@@ -39,7 +44,7 @@ public static class GuestRecords
     /// <summary>
     /// The goal, the lists that hold it and every guest template.
     /// </summary>
-    public static IEnumerable<FcsRecord> Build(GameDatabase game) => [Goal(), MealGoal(), .. Lists(game), .. Templates(game)];
+    public static IEnumerable<FcsRecord> Build(GameDatabase game) => [Goal(), MealGoal(), PostGoal(), .. Lists(game), .. Templates(game)];
 
     /// <summary>
     /// The template of a group of <paramref name="size"/> (clamped to <see cref="FewestMembers"/> .. <see cref="MostMembers"/>) of the guest kind
@@ -75,6 +80,19 @@ public static class GuestRecords
     }
 
     /// <summary>
+    /// The steward's post goal: a fluff task of the mod's own type, weighed after every job and every more pressing goal.
+    /// </summary>
+    static FcsRecord PostGoal()
+    {
+        var record = RecordKit.New(Ids.PostGoal, FcsRecordType.AiTask, "Keeping the restaurant's post");
+        record.Ints["enum"] = Ids.PostGoalType;
+        record.Ints["classification"] = Fluff;
+        record.Ints["targeting"] = 1;
+        record.Ints["ending"] = 0;
+        return record;
+    }
+
+    /// <summary>
     /// A change of every race and of the player's faction (when the data has it) that adds the goal to its <c>AI Goals</c> (a data file's change:
     /// the record's id with flag 1, as <c>ModDataContext.Edit</c> makes it).
     /// </summary>
@@ -86,7 +104,7 @@ public static class GuestRecords
         foreach (var owner in owners)
         {
             var change = new FcsRecord { StringId = owner.StringId, RecordType = owner.Type, Name = owner.Name, Flags = 1 };
-            if (owner.StringId == PlayerFaction) RecordKit.Links(change, "AI Goals", (Ids.GuestGoal, 0, Weight), (Ids.MealGoal, 0, Weight));
+            if (owner.StringId == PlayerFaction) RecordKit.Links(change, "AI Goals", (Ids.GuestGoal, 0, Weight), (Ids.MealGoal, 0, Weight), (Ids.PostGoal, 0, Weight));
             else RecordKit.Links(change, "AI Goals", (Ids.GuestGoal, 0, Weight));
             yield return change;
         }

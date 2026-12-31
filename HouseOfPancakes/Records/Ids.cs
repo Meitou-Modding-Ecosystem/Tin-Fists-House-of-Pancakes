@@ -128,6 +128,27 @@ public static class Ids
     public const int MealGoalType = 5305;
 
     /// <summary>
+    /// The steward's post goal's <c>AI_TASK</c>: a steward with nothing else to do stands at its Welcome stand. Listed in the player faction's
+    /// <c>AI Goals</c>.
+    /// </summary>
+    public const string PostGoal = "92-" + FileName;
+
+    /// <summary>
+    /// The steward's post goal's task type, also the row its walk and standing run on (README "Numbers").
+    /// </summary>
+    public const int PostGoalType = 5306;
+
+    /// <summary>
+    /// The server's talking clip's <c>ANIMATION</c> record, held while it stands at a table (<see cref="AnimationRecords"/>).
+    /// </summary>
+    public const string ServerTalkAnimation = "93-" + FileName;
+
+    /// <summary>
+    /// The mod's <c>ANIMATION_FILE</c>, naming the clip files for the game's male and female skeletons (<see cref="AnimationRecords"/>).
+    /// </summary>
+    public const string Animations = "94-" + FileName;
+
+    /// <summary>
     /// Research: Culinary Arts unlocks the stove and serving table; Mixology, after it, unlocks serving drinks (<c>RESEARCH</c>).
     /// </summary>
     public const string CulinaryResearch = "80-" + FileName, MixologyResearch = "81-" + FileName;

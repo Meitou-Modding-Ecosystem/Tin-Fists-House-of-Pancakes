@@ -96,6 +96,57 @@ public static class Dishes
     }
 
     /// <summary>
+    /// Gives every dish in the world (carried, in a bag, in a building's storage, on the ground) its full nutrition back where it lacks it; how
+    /// many were mended. A save keeps a dish's charges but not its full value, so a load rebuilds that from the Dish record (1), and the engine's
+    /// food pick then takes a dish holding more than its full value for no food at all (issue #67).
+    /// </summary>
+    public static int Mend(World world, IngredientCatalogue catalogue)
+    {
+        int mended = 0;
+        for (int slot = 0; slot < world.Characters.HighWater; slot++)
+        {
+            if (world.Characters.Cold(slot)?.Inventory is { } carried) mended += Mend(carried.Items, catalogue);
+        }
+
+        foreach (var machine in world.Machines.All)
+        {
+            if (machine.Storage is { } storage) mended += Mend(storage.Items, catalogue);
+        }
+
+        foreach (var ground in world.GroundItems.All) mended += Mend([ground.Item], catalogue);
+        return mended;
+    }
+
+    /// <summary>
+    /// Mends the dishes among some items and inside any of them that holds items (a bag); how many were mended.
+    /// </summary>
+    static int Mend(IEnumerable<ItemInstance> items, IngredientCatalogue catalogue)
+    {
+        int mended = 0;
+        foreach (var item in items)
+        {
+            if (Mend(item, catalogue)) mended++;
+            if (item.Contents is { } inside) mended += Mend(inside.Items, catalogue);
+        }
+
+        return mended;
+    }
+
+    /// <summary>
+    /// Gives a dish whose full value is below its recipe's nutrition, or below what it holds, its full value back; false for any other item.
+    /// </summary>
+    public static bool Mend(ItemInstance item, IngredientCatalogue catalogue)
+    {
+        if (KeyOf(item) is not { } key) return false;
+
+        float full = Math.Max(DishValue.Nutrition(RecipeGrid.FromKey(key), catalogue), item.Charges);
+        if (item.MaxCharges >= full) return false;
+
+        item.MaxCharges = full;
+        return true;
+    }
+
+    /// <summary>
     /// The recipe key of a dish, or null for any other item.
     /// </summary>
     public static string? KeyOf(ItemInstance item) =>

@@ -5,8 +5,8 @@ using Meitou.Simulation.Construction;
 namespace Fiefdom;
 
 /// <summary>
-/// Not the real Fiefdom: a stand-in with the method Fiefdom 0.8.1 sums a town's draw in, for the patch to find by name; its town draw is 1 (one
-/// stocked mixed shop).
+/// Not the real Fiefdom: a stand-in with the methods Fiefdom sums a town's draw in (0.8.1) and lists its visitors' seats in (0.9.8), for the
+/// patches to find by name; its town draw is 1 (one stocked mixed shop) and its seats are every finished piece of the world.
 /// </summary>
 sealed class FiefdomSystem
 {
@@ -24,4 +24,16 @@ sealed class FiefdomSystem
         stockedShops = 1;
         return 1.0;
     }
+
+    /// <summary>
+    /// Calls the private seat list as Fiefdom's own code does.
+    /// </summary>
+    public static List<(BuildSite Site, bool Indoors)> Seats(World world, PlayerTown town) => PublicSeats(world, town);
+
+    /// <summary>
+    /// Every finished piece, before any mod drops one.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static List<(BuildSite Site, bool Indoors)> PublicSeats(World world, PlayerTown town) =>
+        [.. world.Buildings.All.Where(s => s.Complete).Select(s => (s, s.Parent is not null))];
 }
