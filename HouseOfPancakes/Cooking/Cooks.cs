@@ -1,7 +1,9 @@
 using HouseOfPancakes.Records;
 using Meitou.Data.Gameplay.Ai;
+using Meitou.Data.Gameplay.Bodies;
 using Meitou.Simulation;
 using Meitou.Simulation.Ai;
+using Meitou.Simulation.Bodies;
 using Meitou.Simulation.Movement;
 using Meitou.Simulation.Construction;
 using Meitou.Simulation.Production;
@@ -27,13 +29,38 @@ public sealed class Errand(int job, Queue<Leg> legs)
     /// The game hour the current stop's work ends; NaN while walking to it.
     /// </summary>
     public double WorkUntil { get; set; } = double.NaN;
+
+    /// <summary>Last game hour accounted for, including time away from the stove.</summary>
+    double _through;
+
+    /// <summary>Start a fresh clock only on arrival, never when the chooser resumes the same stop.</summary>
+    internal void Begin(double now)
+    {
+        _through = now;
+        WorkUntil = now + Legs.Peek().Hours;
+    }
+
+    /// <summary>Credit each slice of stove work once, up to the end of the dish.</summary>
+    internal void Train(double now, CharacterCold? cook, XpService xp)
+    {
+        if (double.IsNaN(WorkUntil) || !Legs.Peek().IsCooking) return;
+
+        double end = Math.Min(now, WorkUntil);
+        if (end <= _through) return;
+        float seconds = (float)((end - _through) * World.SecondsPerGameHour);
+        _through = end;
+        if (cook is not { Stats: { } stats, Race: { } race }) return;
+
+        // ProductionSystem.OperateXp uses 0.5 for Cooking. Continuous applies race and game XP settings.
+        xp.Continuous(stats, race, StatsEnumerated.Cooking, seconds, 0.5f, ExperienceSource.Work);
+    }
 }
 
 /// <summary>
 /// The Cook job (docs/house-of-pancakes.md "Cook"): offered on the Restaurant Stove; the chooser asks it whether the cook has an errand
 /// (<see cref="CookPlan"/>), starts it, and the system's slow step walks it stop by stop.
 /// </summary>
-public sealed class Cooks(CookPlan plans) : IJobSource
+public sealed class Cooks(CookPlan plans, XpService xp) : IJobSource
 {
     /// <summary>
     /// The job's task type (README "Numbers").
@@ -149,8 +176,13 @@ public sealed class Cooks(CookPlan plans) : IJobSource
         {
             if (!Arrived(world, slot, leg)) return;
 
-            errand.WorkUntil = world.GameHours + leg.Hours;
+            errand.Begin(world.GameHours);
             Work(world, slot, errand);
+        }
+        else if (leg.IsCooking)
+        {
+            var cook = Arrived(world, slot, leg) && StoveOf(world, slot, errand.Job) is not null ? world.Characters.Cold(slot) : null;
+            errand.Train(world.GameHours, cook, xp);
         }
 
         if (world.GameHours < errand.WorkUntil) return;

@@ -5,9 +5,11 @@ using HouseOfPancakes.Kitchen;
 using HouseOfPancakes.Network;
 using HouseOfPancakes.Records;
 using HouseOfPancakes.Recipes;
+using Meitou.Data.Gameplay;
 using Meitou.Modding;
 using Meitou.Simulation;
 using Meitou.Simulation.Ai;
+using Meitou.Simulation.Bodies;
 using Meitou.Simulation.Population;
 using Meitou.Simulation.Trading;
 
@@ -169,7 +171,8 @@ public sealed class PancakesSystem(
     /// <summary>
     /// The Cook job.
     /// </summary>
-    public Cooks CookJobs => _cooks ??= new Cooks(new CookPlan(this));
+    public Cooks CookJobs => _cooks ??= new Cooks(new CookPlan(this),
+        new XpService(data?.Bodies.Constants ?? GameConstants.Default, data?.BodyOptions ?? BodyOptions.Default));
 
     /// <summary>
     /// The Seat Guests job.
